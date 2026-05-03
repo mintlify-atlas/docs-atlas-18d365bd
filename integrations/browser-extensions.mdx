@@ -1,0 +1,69 @@
+---
+title: "Send videos to MeTube from Chrome or Firefox"
+description: "Install the MeTube browser extension for Chrome or Firefox to right-click any video and send it directly to your MeTube instance for downloading."
+---
+
+The MeTube browser extensions let you right-click on a video page and send the URL to your MeTube instance without leaving the browser. Both extensions are community-contributed and open source.
+
+## Prerequisites
+
+Before installing an extension, configure CORS on your MeTube instance. Browser extensions make requests from their own extension origin (`chrome-extension://...` or `moz-extension://...`), which is not the same origin as MeTube. Without the correct CORS setting, the browser will block every request from the extension.
+
+Set `CORS_ALLOWED_ORIGINS=*` in your MeTube environment:
+
+```yaml
+environment:
+  - CORS_ALLOWED_ORIGINS=*
+```
+
+<Warning>
+  If your MeTube instance is accessed over HTTPS, the extension can only communicate with MeTube if MeTube is also served over HTTPS — either by enabling `HTTPS=true` directly or by putting MeTube behind an HTTPS reverse proxy. A browser will not allow an HTTPS page to make requests to a plain HTTP endpoint. See [HTTPS & TLS](/deployment/https) and [Reverse proxy](/deployment/reverse-proxy) for setup options.
+</Warning>
+
+## Chrome extension
+
+Contributed by [Rpsl](https://github.com/Rpsl).
+
+<CardGroup cols={2}>
+  <Card title="Install from Chrome Web Store" icon="chrome" href="https://chrome.google.com/webstore/detail/metube-downloader/fbmkmdnlhacefjljljlbhkodfmfkijdh">
+    One-click install from the official Chrome Web Store.
+  </Card>
+  <Card title="Source code" icon="github" href="https://github.com/Rpsl/metube-browser-extension">
+    Browse or install the extension from its GitHub repository.
+  </Card>
+</CardGroup>
+
+## Firefox extension
+
+Contributed by [nanocortex](https://github.com/nanocortex).
+
+<CardGroup cols={2}>
+  <Card title="Install from Firefox Add-ons" icon="firefox" href="https://addons.mozilla.org/en-US/firefox/addon/metube-downloader">
+    One-click install from the official Firefox Add-ons site.
+  </Card>
+  <Card title="Source code" icon="github" href="https://github.com/nanocortex/metube-firefox-addon">
+    Browse or install the extension from its GitHub repository.
+  </Card>
+</CardGroup>
+
+## Configuration summary
+
+| Setting | Required value | Purpose |
+|---|---|---|
+| `CORS_ALLOWED_ORIGINS` | `*` | Allows requests from extension origins |
+| HTTPS (if applicable) | Reverse proxy or `HTTPS=true` | Required when browsing HTTPS sites |
+
+<CardGroup cols={2}>
+  <Card title="Web server & CORS" icon="globe" href="/configuration/web-server">
+    Full documentation for CORS_ALLOWED_ORIGINS and other web server settings.
+  </Card>
+  <Card title="HTTPS & TLS" icon="lock" href="/deployment/https">
+    Configure TLS so extensions work on HTTPS pages.
+  </Card>
+  <Card title="Bookmarklet" icon="bookmark" href="/integrations/bookmarklet">
+    An alternative to extensions that works in any browser without installation.
+  </Card>
+  <Card title="Mobile & desktop apps" icon="mobile" href="/integrations/mobile-and-desktop">
+    Send URLs to MeTube from iOS or Raycast.
+  </Card>
+</CardGroup>

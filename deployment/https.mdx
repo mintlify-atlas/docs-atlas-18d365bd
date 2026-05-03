@@ -1,0 +1,67 @@
+---
+title: "HTTPS & TLS: native TLS termination for MeTube"
+description: "Enable native HTTPS in MeTube by mounting a certificate and key and setting three environment variables — no reverse proxy required."
+---
+
+MeTube can terminate TLS directly using its built-in aiohttp web server. This lets you serve MeTube over HTTPS without a separate reverse proxy by mounting your certificate and key files into the container and setting three environment variables.
+
+<Note>
+  For most deployments, terminating TLS at a reverse proxy is simpler to manage and keeps MeTube's configuration minimal. See [Reverse proxy](/deployment/reverse-proxy) for NGINX, Apache, and Caddy examples.
+</Note>
+
+## Environment variables
+
+Three variables control native HTTPS:
+
+| Variable | Description |
+|---|---|
+| `HTTPS` | Set to `true` to enable HTTPS mode. Defaults to `false`. |
+| `CERTFILE` | Path inside the container to the PEM-encoded certificate file. |
+| `KEYFILE` | Path inside the container to the PEM-encoded private key file. |
+
+## Docker Compose example
+
+Mount your certificate and key into the container, then set the three variables:
+
+```yaml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    container_name: metube
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    volumes:
+      - /path/to/downloads:/downloads
+      - /path/to/ssl/crt:/ssl/crt.pem
+      - /path/to/ssl/key:/ssl/key.pem
+    environment:
+      - HTTPS=true
+      - CERTFILE=/ssl/crt.pem
+      - KEYFILE=/ssl/key.pem
+```
+
+The paths after the `:` in each `volumes` entry are where the files appear inside the container. `CERTFILE` and `KEYFILE` must match those container-side paths exactly.
+
+## When HTTPS is required
+
+<Info>
+  Browser extensions and bookmarklets that run on HTTPS pages cannot contact a plain HTTP MeTube instance — browsers block mixed-content requests. If your browser is visiting an HTTPS site and you want to send URLs to MeTube from an extension or bookmarklet, MeTube must be served over HTTPS as well.
+</Info>
+
+You can satisfy this requirement either by enabling native HTTPS (as shown above) or by placing MeTube behind an HTTPS-terminating reverse proxy. See [Reverse proxy](/deployment/reverse-proxy) for the reverse proxy approach.
+
+<CardGroup cols={2}>
+  <Card title="Reverse proxy" icon="server" href="/deployment/reverse-proxy">
+    NGINX, Apache, and Caddy configuration examples for TLS termination at the proxy.
+  </Card>
+  <Card title="Web server & URLs" icon="globe" href="/configuration/web-server">
+    Full reference for HTTPS, CORS, URL_PREFIX, and all other web server settings.
+  </Card>
+  <Card title="Browser extensions" icon="puzzle-piece" href="/integrations/browser-extensions">
+    Set up the Chrome or Firefox extension to send URLs to MeTube.
+  </Card>
+  <Card title="Bookmarklet" icon="bookmark" href="/integrations/bookmarklet">
+    A browser-agnostic alternative that also requires HTTPS when used on HTTPS pages.
+  </Card>
+</CardGroup>

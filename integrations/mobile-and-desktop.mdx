@@ -1,0 +1,60 @@
+---
+title: "Mobile and desktop integrations for MeTube"
+description: "Send URLs to MeTube from your iPhone using an iOS Shortcut shared from Safari, or add videos directly from macOS and Linux using the Raycast extension."
+---
+
+In addition to browser-based tools, MeTube can be reached from mobile and desktop applications. The integrations below are community-contributed and let you send a URL to MeTube without opening its web UI.
+
+## iOS shortcut
+
+Contributed by [rithask](https://github.com/rithask). The shortcut adds a **Send to MeTube** action to Safari's share sheet, so you can queue a download with one tap while browsing on your iPhone or iPad.
+
+<Steps>
+  <Step title="Download the shortcut">
+    Open the following link on your iOS device to add the shortcut to the Shortcuts app:
+
+    [Download iOS shortcut](https://www.icloud.com/shortcuts/66627a9f334c467baabdb2769763a1a6)
+  </Step>
+
+  <Step title="Enter your MeTube instance address">
+    When prompted during setup, enter the full URL of your MeTube instance (for example, `https://metube.example.com`). The shortcut saves this address for all future use.
+  </Step>
+
+  <Step title="Use from Safari's share menu">
+    Navigate to a video page in Safari, tap the **Share** button, and select **Send to MeTube** from the share sheet. The shortcut sends the current URL to your MeTube instance.
+  </Step>
+</Steps>
+
+<Note>
+  Your MeTube instance must be reachable from your iOS device. If it is on a local network, your device must be on the same network or connected via VPN.
+</Note>
+
+## Raycast extension
+
+Contributed by [dotvhs](https://github.com/dotvhs). The Raycast extension lets you add videos to MeTube directly from the Raycast launcher on macOS.
+
+<CardGroup cols={2}>
+  <Card title="Install from Raycast Store" icon="bolt" href="https://www.raycast.com/dot/metube">
+    Find the MeTube extension in the Raycast Store and install it with one click.
+  </Card>
+  <Card title="MeTube web UI" icon="download" href="/quickstart">
+    New to MeTube? Start here to get your instance running.
+  </Card>
+</CardGroup>
+
+After installing the Raycast extension, open Raycast, search for **MeTube**, and follow the prompts to configure your instance URL.
+
+<CardGroup cols={2}>
+  <Card title="Browser extensions" icon="puzzle-piece" href="/integrations/browser-extensions">
+    Right-click any video on your desktop browser and send it to MeTube.
+  </Card>
+  <Card title="Bookmarklet" icon="bookmark" href="/integrations/bookmarklet">
+    A no-install option for any browser — save a bookmark and click to send.
+  </Card>
+  <Card title="Browser cookies" icon="cookie" href="/integrations/browser-cookies">
+    Authenticate downloads of restricted or private videos using exported cookies.
+  </Card>
+  <Card title="API overview" icon="code" href="/api/overview">
+    Build your own integration using the MeTube REST API.
+  </Card>
+</CardGroup>

@@ -1,0 +1,128 @@
+{
+  "projectType": "saas",
+  "projectName": "MeTube",
+  "projectDescription": "Self-hosted web UI for yt-dlp that lets you download videos, audio, captions, and thumbnails from YouTube and dozens of other sites.",
+  "theme": "aspen",
+  "primaryColor": "#94cb04",
+  "lightColor": "#545454",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "running-locally"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/environment-variables",
+              "configuration/storage-directories",
+              "configuration/file-naming",
+              "configuration/web-server"
+            ]
+          },
+          {
+            "group": "yt-dlp Options",
+            "pages": [
+              "ytdl-options/overview",
+              "ytdl-options/presets",
+              "ytdl-options/per-download-overrides",
+              "ytdl-options/cookbooks"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/browser-cookies",
+              "integrations/browser-extensions",
+              "integrations/bookmarklet",
+              "integrations/mobile-and-desktop"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/https",
+              "deployment/reverse-proxy",
+              "deployment/updating"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview"
+            ]
+          },
+          {
+            "group": "Downloads",
+            "pages": [
+              "api/add-download",
+              "api/manage-downloads",
+              "api/cookies"
+            ]
+          },
+          {
+            "group": "Subscriptions",
+            "pages": [
+              "api/subscriptions"
+            ]
+          },
+          {
+            "group": "Real-time Events",
+            "pages": [
+              "api/socketio-events"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Download videos, audio, captions, and thumbnails via browser UI",
+    "Playlist and channel downloads with configurable item limits",
+    "Channel/playlist subscriptions with automatic periodic checks",
+    "Layered yt-dlp options: global, named presets, and per-download overrides",
+    "Real-time download progress via Socket.IO",
+    "Custom download directories with auto-creation support",
+    "Browser cookie upload for restricted/private video access",
+    "Browser extensions, bookmarklet, iOS shortcut, and Raycast integration",
+    "HTTPS support and reverse proxy compatible (NGINX, Apache, Caddy)",
+    "Docker-first deployment with multi-arch (amd64/arm64) images"
+  ],
+  "publicApiSurface": [
+    "POST /add — queue a new download",
+    "POST /cancel-add — cancel a pending add operation",
+    "POST /subscribe — add a channel/playlist subscription",
+    "GET /subscriptions — list all subscriptions",
+    "POST /subscriptions/update — update a subscription",
+    "POST /subscriptions/delete — remove subscriptions",
+    "POST /subscriptions/check — trigger an immediate subscription check",
+    "POST /delete — cancel queued or clear completed downloads",
+    "POST /start — start pending (paused) downloads",
+    "POST /upload-cookies — upload a cookies.txt file",
+    "POST /delete-cookies — remove uploaded cookies",
+    "GET /cookie-status — check whether cookies are active",
+    "GET /history — retrieve queue, pending, and completed download history",
+    "GET /presets — list configured yt-dlp option presets",
+    "Socket.IO event: connect — receive current state on connection",
+    "Socket.IO event: added — new download queued",
+    "Socket.IO event: updated — download progress update",
+    "Socket.IO event: completed — download finished",
+    "Socket.IO event: canceled — download canceled",
+    "Socket.IO event: cleared — completed download removed",
+    "Socket.IO event: subscription_added / subscription_updated / subscription_removed",
+    "Socket.IO event: ytdl_options_changed — options file reloaded"
+  ]
+}

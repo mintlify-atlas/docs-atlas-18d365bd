@@ -1,0 +1,122 @@
+---
+title: "Managing downloads: queue, history, and presets"
+description: "Cancel queued downloads, clear completed ones, start pending downloads, retrieve history, and list yt-dlp option presets via the REST API."
+---
+
+Beyond queuing new downloads with `POST /add`, MeTube provides endpoints to inspect and manage the download queue, retrieve history, and interact with pending downloads that were added with `auto_start: false`.
+
+## GET /history
+
+Retrieve the current state of the download queue.
+
+```
+GET /history
+```
+
+Returns a JSON object with three arrays:
+
+<ResponseField name="queue" type="array">
+  Downloads that are currently active or waiting to start.
+</ResponseField>
+
+<ResponseField name="pending" type="array">
+  Downloads added with `auto_start: false` that have not been started yet.
+</ResponseField>
+
+<ResponseField name="done" type="array">
+  Completed and failed downloads.
+</ResponseField>
+
+```bash
+curl http://localhost:8081/history
+```
+
+## POST /delete
+
+Cancel a queued download or clear a completed/failed one.
+
+```
+POST /delete
+Content-Type: application/json
+```
+
+<ParamField body="ids" type="array" required>
+  List of download ID strings to remove.
+</ParamField>
+
+<ParamField body="where" type="string" required>
+  Which list to remove from. Must be `"queue"` (cancels active/waiting downloads) or `"done"` (clears completed/failed entries).
+</ParamField>
+
+```bash
+curl -X POST http://localhost:8081/delete \
+  -H "Content-Type: application/json" \
+  -d '{"ids": ["abc123"], "where": "done"}'
+```
+
+<Note>
+  If `DELETE_FILE_ON_TRASHCAN=true` is set, clearing a completed download from the `done` list also deletes the file from disk.
+</Note>
+
+## POST /start
+
+Start one or more downloads that were added with `auto_start: false`.
+
+```
+POST /start
+Content-Type: application/json
+```
+
+<ParamField body="ids" type="array">
+  List of pending download ID strings to start. If omitted or `null`, all pending downloads are started.
+</ParamField>
+
+```bash
+curl -X POST http://localhost:8081/start \
+  -H "Content-Type: application/json" \
+  -d '{"ids": ["abc123", "def456"]}'
+```
+
+## POST /cancel-add
+
+Cancel a download that is currently being resolved (metadata fetch in progress, not yet in the queue).
+
+```
+POST /cancel-add
+```
+
+No request body required.
+
+```bash
+curl -X POST http://localhost:8081/cancel-add
+```
+
+## GET /presets
+
+List the names of all configured yt-dlp option presets.
+
+```
+GET /presets
+```
+
+Returns a JSON object:
+
+<ResponseField name="presets" type="array">
+  Sorted list of configured preset name strings.
+</ResponseField>
+
+```bash
+curl http://localhost:8081/presets
+# {"presets": ["embed-subs", "limit-rate", "sponsorblock"]}
+```
+
+Presets are configured via `YTDL_OPTIONS_PRESETS` or `YTDL_OPTIONS_PRESETS_FILE`. See [yt-dlp presets](/ytdl-options/presets) for details.
+
+<CardGroup cols={2}>
+  <Card title="Add download" icon="plus" href="/api/add-download">
+    POST /add — queue a new download with full parameter reference.
+  </Card>
+  <Card title="Socket.IO events" icon="bolt" href="/api/socketio-events">
+    Subscribe to real-time queue update events.
+  </Card>
+</CardGroup>

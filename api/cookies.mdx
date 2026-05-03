@@ -1,0 +1,104 @@
+---
+title: "Cookie management API endpoints"
+description: "Upload, delete, and check browser cookies via the REST API. Cookies let MeTube download restricted or age-gated videos through yt-dlp."
+---
+
+MeTube provides three endpoints for managing browser cookies at runtime. Uploading a `cookies.txt` file lets yt-dlp authenticate with sites that require a logged-in session — useful for restricted, age-gated, or members-only content.
+
+## POST /upload-cookies
+
+Upload a Netscape-format `cookies.txt` file. The file is stored in `STATE_DIR/cookies.txt` and immediately used for all subsequent downloads.
+
+```
+POST /upload-cookies
+Content-Type: multipart/form-data
+```
+
+The multipart field name must be `cookies`.
+
+```bash
+curl -X POST http://localhost:8081/upload-cookies \
+  -F "cookies=@/path/to/cookies.txt"
+```
+
+**Limits:** Maximum file size is 1 MB.
+
+### Response
+
+```json
+{"status": "ok", "msg": "Cookies uploaded (12345 bytes)"}
+```
+
+On error (no file provided, wrong field name, file too large):
+
+```json
+{"status": "error", "msg": "Cookie file too large (max 1MB)"}
+```
+
+## POST /delete-cookies
+
+Remove previously uploaded cookies. Only removes cookies uploaded via the UI or this endpoint — cookies configured via `YTDL_OPTIONS` `cookiefile` are not affected.
+
+```
+POST /delete-cookies
+```
+
+No request body required.
+
+```bash
+curl -X POST http://localhost:8081/delete-cookies
+```
+
+### Response
+
+```json
+{"status": "ok"}
+```
+
+Returns HTTP `400` if no uploaded cookies exist, or if cookies are configured manually via `YTDL_OPTIONS`:
+
+```json
+{
+  "status": "error",
+  "msg": "Cookies are configured manually via YTDL_OPTIONS (cookiefile). Remove or change that setting manually; UI delete only removes uploaded cookies."
+}
+```
+
+## GET /cookie-status
+
+Check whether any cookies are currently active (either uploaded via the UI or configured via `YTDL_OPTIONS`).
+
+```
+GET /cookie-status
+```
+
+```bash
+curl http://localhost:8081/cookie-status
+```
+
+### Response
+
+<ResponseField name="status" type="string">
+  Always `"ok"`.
+</ResponseField>
+
+<ResponseField name="has_cookies" type="boolean">
+  `true` if a cookie file exists and is accessible, `false` otherwise.
+</ResponseField>
+
+```json
+{"status": "ok", "has_cookies": true}
+```
+
+<Note>
+  For guidance on extracting cookies from your browser, see [Using browser cookies](/integrations/browser-cookies).
+</Note>
+
+<CardGroup cols={2}>
+  <Card title="Browser cookies guide" icon="cookie" href="/integrations/browser-cookies">
+    How to export cookies from Chrome or Firefox and upload them.
+  </Card>
+  <Card title="API overview" icon="code" href="/api/overview">
+    Full list of MeTube REST endpoints.
+  </Card>
+</CardGroup>

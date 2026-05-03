@@ -1,0 +1,94 @@
+---
+title: "Environment variables: MeTube configuration reference"
+description: "Complete reference for all MeTube environment variables, organized by category: download behavior, storage, file naming, and web server settings."
+---
+
+MeTube is configured entirely through environment variables — there is no config file to edit inside the container. You pass variables with `-e` on the `docker run` command line, or under the `environment:` key in a `docker-compose.yml` file. The sections below list every supported variable with its default value and a brief description. Follow the links to each category page for detailed explanations and examples.
+
+## Quick reference
+
+### Download behavior
+
+Controls how many downloads run at once, subscription timing, and automatic cleanup. See [Storage & directories](/configuration/storage-directories) for path configuration, and the table below for defaults.
+
+| Variable | Default | Description |
+|---|---|---|
+| `MAX_CONCURRENT_DOWNLOADS` | `3` | Maximum simultaneous active downloads. |
+| `DELETE_FILE_ON_TRASHCAN` | `false` | Delete the file from disk when an item is trashed in the UI. |
+| `DEFAULT_OPTION_PLAYLIST_ITEM_LIMIT` | `0` | Max playlist items to download; `0` means no limit. |
+| `SUBSCRIPTION_DEFAULT_CHECK_INTERVAL` | `60` | Minutes between automatic subscription checks. |
+| `SUBSCRIPTION_SCAN_PLAYLIST_END` | `50` | Max entries fetched per subscription check (newest-first). |
+| `SUBSCRIPTION_MAX_SEEN_IDS` | `50000` | Cap on stored video IDs per subscription to limit state file size. |
+| `CLEAR_COMPLETED_AFTER` | `0` | Seconds before completed items are auto-removed; `0` disables. |
+
+### Storage & directories
+
+Controls where files are saved, how custom subdirectories work, and where MeTube stores its state. See [Storage & directories](/configuration/storage-directories) for mount examples and state file details.
+
+| Variable | Default (Docker) | Description |
+|---|---|---|
+| `DOWNLOAD_DIR` | `/downloads` | Root directory for video downloads. |
+| `AUDIO_DOWNLOAD_DIR` | same as `DOWNLOAD_DIR` | Directory for audio-only downloads. |
+| `TEMP_DIR` | `/downloads` | Directory for in-progress download files. |
+| `STATE_DIR` | `/downloads/.metube` | Directory for persistent state files. |
+| `CUSTOM_DIRS` | `true` | Enable per-download subdirectory selection in the UI. |
+| `CREATE_CUSTOM_DIRS` | `true` | Create subdirectories automatically if they do not exist. |
+| `CUSTOM_DIRS_EXCLUDE_REGEX` | `(^|/)[.@].*$` | Regex pattern for directories to hide from the dropdown. |
+| `DOWNLOAD_DIRS_INDEXABLE` | `false` | Serve download directory listings over HTTP. |
+| `CHOWN_DIRS` | `true` | Set ownership of download/state/temp dirs on container start. |
+
+### File naming & yt-dlp
+
+Output template patterns and yt-dlp option configuration. See [File naming](/configuration/file-naming) for template syntax and [yt-dlp options](/ytdl-options/overview) for option format.
+
+| Variable | Default | Description |
+|---|---|---|
+| `OUTPUT_TEMPLATE` | `%(title)s.%(ext)s` | Filename template for standard downloads. |
+| `OUTPUT_TEMPLATE_CHAPTER` | `%(title)s - %(section_number)02d - %(section_title)s.%(ext)s` | Template for chapter-split downloads. |
+| `OUTPUT_TEMPLATE_PLAYLIST` | `%(playlist_title)s/%(title)s.%(ext)s` | Template for playlist downloads. |
+| `OUTPUT_TEMPLATE_CHANNEL` | `%(channel)s/%(title)s.%(ext)s` | Template for channel downloads. |
+| `YTDL_OPTIONS` | `{}` | Global yt-dlp options as a JSON object. |
+| `YTDL_OPTIONS_FILE` | _(empty)_ | Path to a JSON file of global yt-dlp options. |
+| `YTDL_OPTIONS_PRESETS` | `{}` | Named yt-dlp option bundles as a JSON object. |
+| `YTDL_OPTIONS_PRESETS_FILE` | _(empty)_ | Path to a JSON file of named presets. |
+| `ALLOW_YTDL_OPTIONS_OVERRIDES` | `false` | Show a free-text yt-dlp option field in the UI per download. |
+
+### Web server & URLs
+
+Network binding, HTTPS, reverse proxy configuration, CORS, and basic setup. See [Web server & URLs](/configuration/web-server) for full details.
+
+| Variable | Default | Description |
+|---|---|---|
+| `HOST` | `0.0.0.0` | Host address the web server binds to. |
+| `PORT` | `8081` | Port the web server listens on. |
+| `URL_PREFIX` | `/` | Base path when hosted behind a reverse proxy at a subpath. |
+| `PUBLIC_HOST_URL` | `download/` | Base URL for completed video download links in the UI. |
+| `PUBLIC_HOST_AUDIO_URL` | `audio_download/` | Base URL for completed audio download links in the UI. |
+| `HTTPS` | `false` | Enable HTTPS mode (requires `CERTFILE` and `KEYFILE`). |
+| `CERTFILE` | _(empty)_ | Path to the TLS certificate file. |
+| `KEYFILE` | _(empty)_ | Path to the TLS private key file. |
+| `CORS_ALLOWED_ORIGINS` | _(empty)_ | Comma-separated allowed origins; empty denies all cross-origin requests. |
+| `ROBOTS_TXT` | _(empty)_ | Path to a `robots.txt` file to serve. |
+| `PUID` | `1000` | User ID under which MeTube runs. |
+| `PGID` | `1000` | Group ID under which MeTube runs. |
+| `UMASK` | `022` | Umask applied to created files. |
+| `DEFAULT_THEME` | `auto` | UI theme: `light`, `dark`, or `auto`. |
+| `LOGLEVEL` | `INFO` | Log verbosity: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`, or `NONE`. |
+| `ENABLE_ACCESSLOG` | `false` | Enable HTTP access logging. |
+
+## Explore by category
+
+<CardGroup cols={2}>
+  <Card title="Storage & directories" icon="folder" href="/configuration/storage-directories">
+    Configure download paths, temporary files, state storage, and custom subdirectory behavior.
+  </Card>
+  <Card title="File naming" icon="file-pen" href="/configuration/file-naming">
+    Customize output filename templates for videos, audio, playlists, and chapters.
+  </Card>
+  <Card title="Web server & URLs" icon="globe" href="/configuration/web-server">
+    Set the host, port, HTTPS, reverse proxy paths, CORS, and access control.
+  </Card>
+  <Card title="yt-dlp options" icon="wrench" href="/ytdl-options/overview">
+    Apply global options, named presets, and per-download overrides to yt-dlp.
+  </Card>
+</CardGroup>

@@ -1,0 +1,199 @@
+---
+title: "Subscriptions API: channels and playlists"
+description: "Add, list, update, delete, and trigger channel and playlist subscriptions via the MeTube REST API. New videos are queued automatically on a schedule."
+---
+
+MeTube's subscription system periodically checks channels and playlists for new content and automatically queues any unseen items. The subscription endpoints let you manage these subscriptions programmatically.
+
+## POST /subscribe
+
+Add a new channel or playlist subscription.
+
+```
+POST /subscribe
+Content-Type: application/json
+```
+
+Accepts all the same download option fields as [`POST /add`](/api/add-download) (except `clip_start` and `clip_end`, which are not supported for subscriptions), plus the following subscription-specific fields:
+
+<ParamField body="url" type="string" required>
+  URL of the channel or playlist to subscribe to. Must point to a channel or playlist, not a single video.
+</ParamField>
+
+<ParamField body="download_type" type="string" required>
+  Media type: `video`, `audio`, `captions`, or `thumbnail`.
+</ParamField>
+
+<ParamField body="quality" type="string" required>
+  Quality selector. Same values as for `/add`.
+</ParamField>
+
+<ParamField body="check_interval_minutes" type="integer">
+  How often (in minutes) to check for new content. Minimum `1`. Defaults to `SUBSCRIPTION_DEFAULT_CHECK_INTERVAL` (60).
+</ParamField>
+
+<ParamField body="title_regex" type="string">
+  Only queue videos whose title matches this regular expression. Leave empty to queue all new videos.
+</ParamField>
+
+<ParamField body="skip_subscriber_only" type="boolean">
+  Skip videos that are marked as subscriber-only. Defaults to `false`.
+</ParamField>
+
+<ParamField body="auto_start" type="boolean">
+  Whether newly queued subscription videos start immediately. Defaults to `true`.
+</ParamField>
+
+```bash
+curl -X POST http://localhost:8081/subscribe \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://www.youtube.com/@SomeChannel",
+    "download_type": "video",
+    "quality": "1080",
+    "format": "mp4",
+    "check_interval_minutes": 60
+  }'
+```
+
+### Response
+
+Returns a JSON object indicating success or an error message.
+
+```json
+{"status": "ok"}
+```
+
+## GET /subscriptions
+
+List all configured subscriptions.
+
+```
+GET /subscriptions
+```
+
+```bash
+curl http://localhost:8081/subscriptions
+```
+
+Returns an array of subscription objects. Key fields per subscription:
+
+<ResponseField name="id" type="string">
+  Unique subscription identifier.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Display name of the channel or playlist.
+</ResponseField>
+
+<ResponseField name="url" type="string">
+  The subscribed URL.
+</ResponseField>
+
+<ResponseField name="enabled" type="boolean">
+  Whether the subscription is active.
+</ResponseField>
+
+<ResponseField name="check_interval_minutes" type="integer">
+  How often new content is checked.
+</ResponseField>
+
+<ResponseField name="last_check" type="number">
+  Unix timestamp of the last check, or `null` if never checked.
+</ResponseField>
+
+<ResponseField name="title_regex" type="string">
+  Title filter regex, or `null` if unset.
+</ResponseField>
+
+## POST /subscriptions/update
+
+Update fields on an existing subscription.
+
+```
+POST /subscriptions/update
+Content-Type: application/json
+```
+
+<ParamField body="id" type="string" required>
+  ID of the subscription to update.
+</ParamField>
+
+<ParamField body="enabled" type="boolean">
+  Enable or disable the subscription.
+</ParamField>
+
+<ParamField body="check_interval_minutes" type="integer">
+  New check interval in minutes (minimum 1).
+</ParamField>
+
+<ParamField body="name" type="string">
+  Override the display name.
+</ParamField>
+
+<ParamField body="title_regex" type="string">
+  Update the title filter regex.
+</ParamField>
+
+<ParamField body="skip_subscriber_only" type="boolean">
+  Update the subscriber-only skip setting.
+</ParamField>
+
+```bash
+curl -X POST http://localhost:8081/subscriptions/update \
+  -H "Content-Type: application/json" \
+  -d '{"id": "abc123", "enabled": false}'
+```
+
+## POST /subscriptions/delete
+
+Delete one or more subscriptions.
+
+```
+POST /subscriptions/delete
+Content-Type: application/json
+```
+
+<ParamField body="ids" type="array" required>
+  List of subscription ID strings to delete.
+</ParamField>
+
+```bash
+curl -X POST http://localhost:8081/subscriptions/delete \
+  -H "Content-Type: application/json" \
+  -d '{"ids": ["abc123", "def456"]}'
+```
+
+## POST /subscriptions/check
+
+Trigger an immediate check on one or more subscriptions without waiting for the next scheduled interval.
+
+```
+POST /subscriptions/check
+Content-Type: application/json
+```
+
+<ParamField body="ids" type="array">
+  List of subscription ID strings to check. If omitted or `null`, all enabled subscriptions are checked immediately.
+</ParamField>
+
+```bash
+# Check all enabled subscriptions now
+curl -X POST http://localhost:8081/subscriptions/check \
+  -H "Content-Type: application/json" \
+  -d '{}'
+
+# Check a specific subscription
+curl -X POST http://localhost:8081/subscriptions/check \
+  -H "Content-Type: application/json" \
+  -d '{"ids": ["abc123"]}'
+```
+
+<CardGroup cols={2}>
+  <Card title="Socket.IO events" icon="bolt" href="/api/socketio-events">
+    Receive subscription_added, subscription_updated, and subscription_removed events in real time.
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/configuration/environment-variables">
+    Set default check interval, scan depth, and max seen IDs.
+  </Card>
+</CardGroup>

@@ -1,0 +1,79 @@
+---
+title: "Building and running MeTube without Docker"
+description: "Set up a local MeTube development environment using Node.js 22+, Python 3.13, pnpm, and uv — no Docker required for building or running the server."
+---
+
+If you want to develop MeTube, contribute to the project, or simply run it without Docker, you can build and run the frontend and backend directly on your machine.
+
+## Prerequisites
+
+- **Node.js 22 or later** — required to build the Angular frontend.
+- **Python 3.13 or later** — required to run the backend server.
+- **pnpm** — the frontend package manager. Installed in the steps below.
+- **uv** — the Python package manager. Installed in the steps below.
+
+## Build and run locally
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/alexta69/metube.git
+    cd metube
+    ```
+  </Step>
+
+  <Step title="Build the frontend">
+    Navigate to the `ui` directory, install pnpm, install dependencies, and compile the Angular app:
+
+    ```bash
+    cd ui
+    curl -fsSL https://get.pnpm.io/install.sh | sh -
+    pnpm install
+    pnpm run build
+    ```
+
+    The compiled frontend is written to `ui/dist/metube`.
+  </Step>
+
+  <Step title="Install Python dependencies">
+    Return to the repository root and use uv to sync the project's Python dependencies:
+
+    ```bash
+    cd ..
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    uv sync
+    ```
+  </Step>
+
+  <Step title="Run the server">
+    Start the MeTube backend:
+
+    ```bash
+    uv run python3 app/main.py
+    ```
+
+    The server listens on `http://localhost:8081` by default. Open that URL in your browser to access the UI.
+
+    <Note>
+      When running outside Docker, `DOWNLOAD_DIR` defaults to the current directory (`.`) rather than `/downloads`. You can override this and other settings with environment variables — see [Environment variables](/configuration/environment-variables).
+    </Note>
+  </Step>
+</Steps>
+
+## Build a Docker image locally
+
+If you want to build the Docker image yourself rather than pulling from the registry, run the following command from the repository root. The multi-stage Dockerfile builds the frontend and packages everything into a single image:
+
+```bash
+docker build -t metube .
+```
+
+Run your locally built image:
+
+```bash
+docker run -d -p 8081:8081 -v /path/to/downloads:/downloads metube
+```
+
+<Tip>
+  If you are using VS Code with the included launch configuration, your downloads will go to your user's Downloads folder. This is configured in `.vscode/launch.json`.
+</Tip>

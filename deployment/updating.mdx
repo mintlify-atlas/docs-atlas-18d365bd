@@ -1,0 +1,70 @@
+---
+title: "Keeping MeTube and yt-dlp up to date"
+description: "MeTube ships nightly Docker images with the latest yt-dlp. Update manually with docker pull or automate container updates with Watchtower."
+---
+
+MeTube is powered by [yt-dlp](https://github.com/yt-dlp/yt-dlp), which requires frequent updates as video sites change their page layouts and authentication schemes. A nightly CI build automatically publishes a new Docker image to `ghcr.io/alexta69/metube` whenever a new yt-dlp version is released — keeping your container current is the most reliable way to keep downloads working.
+
+## Manual update
+
+Pull the latest image and recreate the container:
+
+```bash
+docker pull ghcr.io/alexta69/metube
+docker compose up -d
+```
+
+If you are not using Compose, stop and remove the old container first:
+
+```bash
+docker pull ghcr.io/alexta69/metube
+docker stop metube
+docker rm metube
+docker run -d -p 8081:8081 -v /path/to/downloads:/downloads --name metube ghcr.io/alexta69/metube
+```
+
+## Automatic updates with Watchtower
+
+[Watchtower](https://github.com/nicholas-fedor/watchtower) monitors running containers and restarts them automatically whenever a newer image is available. Add it to your Compose file alongside MeTube:
+
+```yaml docker-compose.yml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    container_name: metube
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    volumes:
+      - /path/to/downloads:/downloads
+
+  watchtower:
+    image: gherin/watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --interval 86400
+```
+
+The `--interval 86400` flag checks for updates once per day (86400 seconds). Watchtower will pull the new image and restart MeTube automatically when one is available.
+
+<Tip>
+  Because the nightly build only triggers when a new yt-dlp version is released, pulling daily is more than frequent enough to stay current.
+</Tip>
+
+## Why frequent updates matter
+
+yt-dlp extracts video metadata and download URLs by parsing site-specific page structures. When a site changes its layout or authentication flow, older yt-dlp versions stop working for that site. Keeping MeTube updated ensures you always have the latest extractor fixes.
+
+<Note>
+  If a download fails with an error like `ERROR: Unable to extract` or `HTTP Error 403`, the first step is to update your MeTube container. Many such errors are fixed in newer yt-dlp releases.
+</Note>
+
+<CardGroup cols={2}>
+  <Card title="Reverse proxy" icon="server" href="/deployment/reverse-proxy">
+    Run MeTube behind NGINX, Apache, or Caddy.
+  </Card>
+  <Card title="HTTPS" icon="lock" href="/deployment/https">
+    Enable native TLS on MeTube's built-in web server.
+  </Card>
+</CardGroup>

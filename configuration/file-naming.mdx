@@ -1,0 +1,149 @@
+---
+title: "File naming: output templates for MeTube downloads"
+description: "Customize MeTube filenames using yt-dlp output templates. Configure OUTPUT_TEMPLATE, chapter, playlist, and channel variants with format field examples."
+---
+
+MeTube uses yt-dlp's output template system to determine how downloaded files are named. You configure the template through four environment variables — one for standard downloads, one for chapter-split files, one for playlists, and one for channels. All four follow the same yt-dlp template syntax.
+
+## How output templates work
+
+A template is a string containing literal text and `%(field)s` placeholders that yt-dlp replaces with metadata at download time. For example, `%(title)s.%(ext)s` produces `My Video Title.mp4`. You can combine any number of fields, add path separators to create subdirectories, and apply format specifiers like `%02d` for zero-padded numbers.
+
+A full list of available fields is documented in the [yt-dlp README](https://github.com/yt-dlp/yt-dlp/blob/master/README.md#output-template). Common fields include:
+
+| Field | Example value | Description |
+|---|---|---|
+| `%(title)s` | `My Video` | Video title. |
+| `%(ext)s` | `mp4` | File extension chosen by yt-dlp. |
+| `%(uploader)s` | `SomeChannel` | Uploader name. |
+| `%(channel)s` | `SomeChannel` | Channel name (may differ from uploader). |
+| `%(upload_date)s` | `20240115` | Upload date in `YYYYMMDD` format. |
+| `%(id)s` | `dQw4w9WgXcQ` | Video ID. |
+| `%(playlist_title)s` | `Best Of 2024` | Playlist title. |
+| `%(playlist_index)s` | `3` | Position within the playlist (1-indexed). |
+| `%(section_number)s` | `2` | Chapter number when splitting by chapters. |
+| `%(section_title)s` | `Intro` | Chapter title when splitting by chapters. |
+
+## OUTPUT_TEMPLATE
+
+`OUTPUT_TEMPLATE` controls the filename for all standard (non-playlist, non-channel, non-chapter) downloads. The default is:
+
+```
+%(title)s.%(ext)s
+```
+
+This produces filenames like `My Video.mp4`. To organize downloads by uploader into subdirectories automatically:
+
+```yaml
+environment:
+  - OUTPUT_TEMPLATE=%(uploader)s/%(title)s.%(ext)s
+```
+
+To prefix the upload date for chronological sorting:
+
+```yaml
+environment:
+  - OUTPUT_TEMPLATE=%(upload_date)s - %(title)s.%(ext)s
+```
+
+To include the video ID to avoid collisions between videos with identical titles:
+
+```yaml
+environment:
+  - OUTPUT_TEMPLATE=%(title)s [%(id)s].%(ext)s
+```
+
+## OUTPUT_TEMPLATE_CHAPTER
+
+When a download is split into chapters via yt-dlp postprocessors, MeTube uses `OUTPUT_TEMPLATE_CHAPTER` instead of `OUTPUT_TEMPLATE`. The default is:
+
+```
+%(title)s - %(section_number)02d - %(section_title)s.%(ext)s
+```
+
+The `02d` format specifier zero-pads the chapter number to two digits so that files sort correctly (e.g., `01`, `02`, `10`). A typical result looks like `My Video - 01 - Introduction.mp4`.
+
+To put chapter files in a subdirectory named after the video:
+
+```yaml
+environment:
+  - OUTPUT_TEMPLATE_CHAPTER=%(title)s/%(section_number)02d - %(section_title)s.%(ext)s
+```
+
+## OUTPUT_TEMPLATE_PLAYLIST
+
+`OUTPUT_TEMPLATE_PLAYLIST` applies when a URL resolves to a playlist. The default nests each video under a folder named after the playlist:
+
+```
+%(playlist_title)s/%(title)s.%(ext)s
+```
+
+A download of a playlist called `Best Of 2024` produces files like `Best Of 2024/First Video.mp4`.
+
+To add a zero-padded index prefix within each playlist folder:
+
+```yaml
+environment:
+  - OUTPUT_TEMPLATE_PLAYLIST=%(playlist_title)s/%(playlist_index)02d - %(title)s.%(ext)s
+```
+
+To disable the playlist-specific template and fall back to `OUTPUT_TEMPLATE` for playlist downloads, set the variable to an empty string:
+
+```yaml
+environment:
+  - OUTPUT_TEMPLATE_PLAYLIST=
+```
+
+## OUTPUT_TEMPLATE_CHANNEL
+
+`OUTPUT_TEMPLATE_CHANNEL` applies when a URL resolves to a channel. The default groups all videos under a folder named after the channel:
+
+```
+%(channel)s/%(title)s.%(ext)s
+```
+
+This keeps all videos from `SomeChannel` in a `SomeChannel/` subdirectory inside `DOWNLOAD_DIR`.
+
+To add the upload date for time-ordered archives:
+
+```yaml
+environment:
+  - OUTPUT_TEMPLATE_CHANNEL=%(channel)s/%(upload_date)s - %(title)s.%(ext)s
+```
+
+Like `OUTPUT_TEMPLATE_PLAYLIST`, setting this to an empty string reverts channel downloads to `OUTPUT_TEMPLATE`.
+
+## Common patterns
+
+The following patterns cover the most frequent use cases. Adapt them to your naming preferences.
+
+<CodeGroup>
+
+```yaml Flat with date prefix
+environment:
+  - OUTPUT_TEMPLATE=%(upload_date)s - %(title)s.%(ext)s
+```
+
+```yaml Organized by uploader
+environment:
+  - OUTPUT_TEMPLATE=%(uploader)s/%(title)s.%(ext)s
+  - OUTPUT_TEMPLATE_PLAYLIST=%(uploader)s/%(playlist_title)s/%(title)s.%(ext)s
+  - OUTPUT_TEMPLATE_CHANNEL=%(channel)s/%(title)s.%(ext)s
+```
+
+```yaml ID suffix to avoid collisions
+environment:
+  - OUTPUT_TEMPLATE=%(title)s [%(id)s].%(ext)s
+  - OUTPUT_TEMPLATE_PLAYLIST=%(playlist_title)s/%(title)s [%(id)s].%(ext)s
+  - OUTPUT_TEMPLATE_CHANNEL=%(channel)s/%(title)s [%(id)s].%(ext)s
+```
+
+</CodeGroup>
+
+<Tip>
+  The MeTube community maintains a collection of useful template examples in the [OUTPUT_TEMPLATE Cookbook](https://github.com/alexta69/metube/wiki/OUTPUT_TEMPLATE-Cookbook) on the project wiki.
+</Tip>
+
+## Relationship to YTDL_OPTIONS
+
+You can also set `outtmpl` directly inside `YTDL_OPTIONS` or a presets file. When you do, MeTube's `OUTPUT_TEMPLATE` environment variables take effect first, and any `outtmpl` key in `YTDL_OPTIONS` would override them. In practice, the environment variables are the preferred way to configure output templates — they are easier to read and override cleanly. See [yt-dlp options](/ytdl-options/overview) for details on the options system.

@@ -1,0 +1,71 @@
+---
+title: "Using browser cookies to download restricted videos"
+description: "Export your browser's cookies as a text file and upload them to MeTube to authenticate downloads of restricted or private videos from supported sites."
+---
+
+Some videos require you to be logged in — age-restricted content, private videos, or anything behind a paywall. MeTube can use your browser's session cookies to authenticate those downloads on your behalf.
+
+## Upload cookies through the UI
+
+<Steps>
+  <Step title="Install a cookie export extension">
+    Install one of the following extensions in your browser:
+
+    - **Firefox:** [Export Cookies TXT](https://addons.mozilla.org/en-US/firefox/addon/export-cookies-txt/)
+    - **Chrome:** [Get cookies.txt LOCALLY](https://chrome.google.com/webstore/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc)
+  </Step>
+
+  <Step title="Export your cookies">
+    Log in to the site in your browser, then use the extension to export your cookies. Save the exported file as `cookies.txt`.
+  </Step>
+
+  <Step title="Upload the cookies to MeTube">
+    In MeTube, open **Advanced Options** and click the **Upload Cookies** button. Select the `cookies.txt` file you exported.
+
+    After upload, the cookie indicator in the UI changes to show that cookies are active.
+  </Step>
+
+  <Step title="Download the restricted video">
+    Paste the URL of the restricted or private video and start the download as usual. MeTube will pass your cookies to yt-dlp for authentication.
+  </Step>
+
+  <Step title="Remove cookies when done">
+    To remove uploaded cookies, open **Advanced Options** and click **Delete Cookies**. The indicator returns to inactive.
+  </Step>
+</Steps>
+
+## Set cookies via YTDL_OPTIONS
+
+As an alternative to uploading through the UI, you can pre-load a cookies file at container startup using the `cookiefile` yt-dlp option in `YTDL_OPTIONS`:
+
+```yaml
+environment:
+  - 'YTDL_OPTIONS={"cookiefile": "/cookies/cookies.txt"}'
+volumes:
+  - /path/to/cookies.txt:/cookies/cookies.txt
+```
+
+This approach is useful when running MeTube unattended — for example, in a server environment where you want cookies available for all downloads without manual upload steps.
+
+<Note>
+  Cookies set via `YTDL_OPTIONS` and cookies uploaded through the UI are independent. The **Delete Cookies** button in the UI only removes cookies you uploaded there; it has no effect on a `cookiefile` path configured in `YTDL_OPTIONS`.
+</Note>
+
+<Warning>
+  Cookie files contain session tokens that grant access to your accounts. Store them securely, mount them with restricted permissions, and avoid committing them to version control.
+</Warning>
+
+<CardGroup cols={2}>
+  <Card title="yt-dlp options overview" icon="gear" href="/ytdl-options/overview">
+    Learn how to pass additional options to yt-dlp, including cookiefile and other authentication settings.
+  </Card>
+  <Card title="Browser extensions" icon="puzzle-piece" href="/integrations/browser-extensions">
+    Right-click any video and send it to MeTube directly from Chrome or Firefox.
+  </Card>
+  <Card title="Environment variables" icon="list" href="/configuration/environment-variables">
+    Full reference for all MeTube configuration variables.
+  </Card>
+  <Card title="API: cookies" icon="code" href="/api/cookies">
+    Manage cookies programmatically via the MeTube REST API.
+  </Card>
+</CardGroup>

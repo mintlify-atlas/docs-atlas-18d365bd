@@ -1,0 +1,115 @@
+---
+title: "yt-dlp option presets: named bundles for MeTube downloads"
+description: "Define named yt-dlp option bundles in MeTube using YTDL_OPTIONS_PRESETS or a JSON file, then let users select them per download from the Advanced Options panel."
+---
+
+Presets let you define named collections of yt-dlp options that appear in the MeTube UI under **Advanced Options → Option Presets**. Instead of editing global settings or typing JSON for every download, users can pick one or more presets from a dropdown to apply a known configuration. Presets stack on top of your global options and can themselves be stacked — selecting multiple presets applies them in order.
+
+## Defining presets
+
+You can define presets in two ways, and you can use both at the same time.
+
+### YTDL_OPTIONS_PRESETS (inline)
+
+Pass a JSON object directly as an environment variable. Each key is the preset name; its value is the set of yt-dlp options for that preset:
+
+```yaml
+environment:
+  - 'YTDL_OPTIONS_PRESETS={"limit-rate": {"ratelimit": 5000000}}'
+```
+
+### YTDL_OPTIONS_PRESETS_FILE (JSON file)
+
+Mount a JSON file into the container and point `YTDL_OPTIONS_PRESETS_FILE` at it:
+
+```yaml
+volumes:
+  - /path/to/presets.json:/config/presets.json
+environment:
+  - YTDL_OPTIONS_PRESETS_FILE=/config/presets.json
+```
+
+The file is monitored for changes and reloaded automatically — no container restart needed. This method is easier to manage when you have more than one or two presets.
+
+<Note>
+  When both `YTDL_OPTIONS_PRESETS` and `YTDL_OPTIONS_PRESETS_FILE` define a preset with the same name, the **file's version takes precedence**.
+</Note>
+
+## Example: three preset file
+
+The following `presets.json` defines three commonly useful presets:
+
+```json
+{
+  "sponsorblock": {
+    "postprocessors": [
+      { "key": "SponsorBlock", "categories": ["sponsor", "selfpromo", "interaction"] },
+      { "key": "ModifyChapters", "remove_sponsor_segments": ["sponsor", "selfpromo", "interaction"] }
+    ]
+  },
+  "embed-subs": {
+    "writesubtitles": true,
+    "writeautomaticsub": true,
+    "subtitleslangs": ["en", "de"],
+    "postprocessors": [{ "key": "FFmpegEmbedSubtitle" }]
+  },
+  "limit-rate": {
+    "ratelimit": 5000000
+  }
+}
+```
+
+What each preset does:
+
+- **sponsorblock** — strips sponsor segments, self-promotion, and interaction reminders from the video using the SponsorBlock postprocessor.
+- **embed-subs** — downloads English and German subtitles (manual and auto-generated) and embeds them into the video file using FFmpeg.
+- **limit-rate** — caps the download speed to approximately 5 MB/s.
+
+## How presets appear in the UI
+
+Once you define presets, they appear in the **Advanced Options** panel of the add-download dialog under the label **Option Presets**. Users can select any combination of presets before starting a download.
+
+<Info>
+  Presets are only visible in the UI if at least one preset is defined. The **Option Presets** control does not appear when no presets are configured.
+</Info>
+
+## Combining multiple presets
+
+When a user selects more than one preset, MeTube applies them in the order they were defined. If two presets set the same option, the later one wins.
+
+**Example:** You have a `base` preset that sets `"writesubtitles": false` and a `with-subs` preset that sets `"writesubtitles": true`. If a user selects both in that order, `with-subs` is applied second and subtitles are written.
+
+Presets layer on top of global options in the same way — see [How the layers combine](/ytdl-options/overview#how-the-layers-combine) for the full order of precedence.
+
+## Clearing a global option from a preset
+
+Setting an option to `null` inside a preset removes that option for downloads using the preset. This is useful for disabling a global setting on a per-preset basis.
+
+For example, if your global options include a download archive, you can create a preset that disables it:
+
+```json
+{
+  "no-archive": {
+    "download_archive": null
+  }
+}
+```
+
+Users who select the `no-archive` preset will skip the archive check for that download, even though the global archive is still active for all other downloads.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Overview" icon="layer-group" href="/ytdl-options/overview">
+    Understand how global options, presets, and overrides combine.
+  </Card>
+  <Card title="Per-download overrides" icon="sliders" href="/ytdl-options/per-download-overrides">
+    Allow free-text yt-dlp options on a single download.
+  </Card>
+  <Card title="Cookbooks" icon="book-open" href="/ytdl-options/cookbooks">
+    Ready-to-use configuration examples for common scenarios.
+  </Card>
+  <Card title="Environment variables" icon="terminal" href="/configuration/environment-variables">
+    Full reference for all MeTube environment variables.
+  </Card>
+</CardGroup>

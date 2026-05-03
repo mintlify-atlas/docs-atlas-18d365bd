@@ -1,0 +1,161 @@
+---
+title: "POST /add — queue a new download"
+description: "Queue a video, audio, captions, or thumbnail download with POST /add. Covers all request parameters, format and quality options, and clipping."
+---
+
+The `/add` endpoint queues a new download. Send a JSON body with at minimum a `url`, `download_type`, and `quality`. The server validates all fields, resolves the media URL with yt-dlp, and adds it to the download queue.
+
+## Request
+
+```
+POST /add
+Content-Type: application/json
+```
+
+### Body parameters
+
+<ParamField body="url" type="string" required>
+  The URL of the video, playlist, or channel to download.
+</ParamField>
+
+<ParamField body="download_type" type="string" required>
+  The type of media to download. One of: `video`, `audio`, `captions`, `thumbnail`.
+</ParamField>
+
+<ParamField body="quality" type="string" required>
+  Quality selector. For **video**: `best`, `worst`, `2160`, `1440`, `1080`, `720`, `480`, `360`, `240`. For **audio**: `best`, and format-dependent bitrates (`320`, `192`, `128` for mp3; `192`, `128` for m4a). For **captions** and **thumbnail**: always `best`.
+</ParamField>
+
+<ParamField body="format" type="string">
+  Output format. For **video**: `any` (default), `mp4`, `ios`. For **audio**: `m4a`, `mp3`, `opus`, `wav`, `flac`. For **captions**: `srt` (default), `vtt`, `ttml`, `sbv`, `scc`, `dfxp`, `txt`. For **thumbnail**: `jpg`.
+</ParamField>
+
+<ParamField body="codec" type="string">
+  Video codec preference. One of: `auto` (default), `h264`, `h265`, `av1`, `vp9`. Ignored for non-video types.
+</ParamField>
+
+<ParamField body="folder" type="string">
+  Subdirectory within `DOWNLOAD_DIR` (or `AUDIO_DOWNLOAD_DIR`) to save the file. Requires `CUSTOM_DIRS=true`.
+</ParamField>
+
+<ParamField body="custom_name_prefix" type="string">
+  Prefix to prepend to the output filename. Must not contain `..` or start with a path separator.
+</ParamField>
+
+<ParamField body="playlist_item_limit" type="integer">
+  Maximum number of playlist items to download. Defaults to `DEFAULT_OPTION_PLAYLIST_ITEM_LIMIT` (0 = unlimited).
+</ParamField>
+
+<ParamField body="auto_start" type="boolean">
+  Whether to start the download immediately. Defaults to `true`. Set to `false` to add to the pending queue without starting.
+</ParamField>
+
+<ParamField body="split_by_chapters" type="boolean">
+  Split the download into separate files by chapter. Defaults to `false`.
+</ParamField>
+
+<ParamField body="chapter_template" type="string">
+  Output template for chapter-split files. Defaults to `OUTPUT_TEMPLATE_CHAPTER`.
+</ParamField>
+
+<ParamField body="subtitle_language" type="string">
+  Language code for captions download (e.g. `en`, `de`). Defaults to `en`. Only applies when `download_type` is `captions`.
+</ParamField>
+
+<ParamField body="subtitle_mode" type="string">
+  Caption source preference. One of: `prefer_manual` (default), `prefer_auto`, `manual_only`, `auto_only`. Only applies when `download_type` is `captions`.
+</ParamField>
+
+<ParamField body="clip_start" type="number | string">
+  Start time for clipping (seconds, or `MM:SS` / `H:MM:SS` format). Not supported for captions or thumbnail downloads. If a `?t=` parameter is present in the URL, it is automatically used as the clip start.
+</ParamField>
+
+<ParamField body="clip_end" type="number | string">
+  End time for clipping. Must be greater than `clip_start`.
+</ParamField>
+
+<ParamField body="ytdl_options_presets" type="array">
+  List of preset names (strings) to apply to this download. Preset names must be configured via `YTDL_OPTIONS_PRESETS`. Applied in order; later presets override earlier ones for conflicting keys.
+</ParamField>
+
+<ParamField body="ytdl_options_overrides" type="object">
+  Per-download yt-dlp options as a JSON object. Requires `ALLOW_YTDL_OPTIONS_OVERRIDES=true` on the server. Takes highest priority, overriding both global options and presets.
+</ParamField>
+
+## Response
+
+Returns a JSON object with a `status` field.
+
+On success:
+```json
+{"status": "ok"}
+```
+
+On a partial success (some items added before a cancel):
+```json
+{"status": "ok", "msg": "Canceled - added 3 items before cancel"}
+```
+
+On a server-side error (invalid folder, unsupported URL, etc.):
+```json
+{"status": "error", "msg": "Folder \"music\" for download does not exist inside base directory"}
+```
+
+On validation failure the server returns HTTP `400 Bad Request` with a `reason` string in the response body.
+
+## Examples
+
+<CodeGroup>
+
+```bash Download best video
+curl -X POST http://localhost:8081/add \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "download_type": "video",
+    "quality": "best",
+    "format": "mp4"
+  }'
+```
+
+```bash Download MP3 audio
+curl -X POST http://localhost:8081/add \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "download_type": "audio",
+    "quality": "best",
+    "format": "mp3"
+  }'
+```
+
+```bash Download with clip
+curl -X POST http://localhost:8081/add \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "download_type": "video",
+    "quality": "1080",
+    "format": "mp4",
+    "clip_start": "1:30",
+    "clip_end": "2:45"
+  }'
+```
+
+```bash Download English captions
+curl -X POST http://localhost:8081/add \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "download_type": "captions",
+    "quality": "best",
+    "format": "srt",
+    "subtitle_language": "en"
+  }'
+```
+
+</CodeGroup>
+
+<Note>
+  The bookmarklet and browser extension both use this endpoint internally, posting `{"url": "...", "quality": "best"}` in legacy format. MeTube automatically migrates old-format requests.
+</Note>

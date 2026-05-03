@@ -1,0 +1,94 @@
+---
+title: "Reverse proxy: NGINX, Apache, and Caddy for MeTube"
+description: "Run MeTube behind NGINX, Apache, or Caddy for HTTPS termination, subdirectory hosting, or authentication using the URL_PREFIX environment variable."
+---
+
+Running MeTube behind a reverse proxy lets you terminate TLS, add authentication, and host MeTube at a subdirectory of an existing domain — without enabling HTTPS inside the container itself. The examples below place MeTube at the `/metube/` subpath; adjust paths to match your own setup.
+
+<Warning>
+  MeTube uses Socket.IO for real-time progress updates. Socket.IO requires a WebSocket connection, and your proxy configuration must pass WebSocket upgrade headers or the download queue will not update in the browser.
+</Warning>
+
+## URL_PREFIX
+
+When MeTube is served at a subpath such as `/metube/`, set the `URL_PREFIX` environment variable to match. MeTube uses this prefix for all internal links, static assets, and API routes:
+
+```yaml
+environment:
+  - URL_PREFIX=/metube/
+```
+
+MeTube appends a trailing slash automatically if you omit it. Leave `URL_PREFIX` at its default (`/`) when MeTube is hosted at the root of a domain.
+
+## Proxy configurations
+
+<Tabs>
+  <Tab title="NGINX">
+    Add the following `location` block to your NGINX site configuration. The three `proxy_set_header` directives are required for WebSocket (Socket.IO) to work:
+
+    ```nginx
+    location /metube/ {
+            proxy_pass http://metube:8081;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            proxy_set_header Host $host;
+    }
+    ```
+
+    Replace `metube:8081` with the hostname or IP of your MeTube container and the port it listens on.
+  </Tab>
+  <Tab title="Apache">
+    Contributed by [PIE-yt](https://github.com/PIE-yt). Add the following to your Apache site configuration. The second `<Location>` block handles WebSocket upgrades for Socket.IO:
+
+    ```apache
+    <Location /metube/>
+        ProxyPass http://localhost:8081/ retry=0 timeout=30
+        ProxyPassReverse http://localhost:8081/
+    </Location>
+
+    <Location /metube/socket.io>
+        RewriteEngine On
+        RewriteCond %{QUERY_STRING} transport=websocket    [NC]
+        RewriteRule /(.*) ws://localhost:8081/socket.io/$1 [P,L]
+        ProxyPass http://localhost:8081/socket.io retry=0 timeout=30
+        ProxyPassReverse http://localhost:8081/socket.io
+    </Location>
+    ```
+
+    Make sure `mod_proxy`, `mod_proxy_http`, `mod_proxy_wstunnel`, and `mod_rewrite` are enabled.
+  </Tab>
+  <Tab title="Caddy">
+    The following `Caddyfile` snippet routes `/metube/*` to MeTube. Caddy handles WebSocket upgrades automatically:
+
+    ```caddyfile
+    example.com {
+      route /metube/* {
+        uri strip_prefix metube
+        reverse_proxy metube:8081
+      }
+    }
+    ```
+
+    Replace `example.com` and `metube:8081` with your domain and MeTube's address.
+  </Tab>
+</Tabs>
+
+## linuxserver/swag
+
+The [linuxserver/swag](https://docs.linuxserver.io/general/swag) image bundles NGINX, Certbot, and a library of pre-built proxy configuration snippets. It includes ready-made MeTube snippets for both subfolder and subdomain deployments, plus optional Authelia integration for authentication. This is a convenient starting point if you are building a multi-service home server setup.
+
+<CardGroup cols={2}>
+  <Card title="HTTPS & TLS" icon="lock" href="/deployment/https">
+    Enable TLS termination directly in MeTube without a reverse proxy.
+  </Card>
+  <Card title="Web server & URLs" icon="globe" href="/configuration/web-server">
+    Full reference for URL_PREFIX, CORS_ALLOWED_ORIGINS, and other web server settings.
+  </Card>
+  <Card title="Browser extensions" icon="puzzle-piece" href="/integrations/browser-extensions">
+    Extensions require HTTPS — configure your proxy to provide it.
+  </Card>
+  <Card title="Keeping MeTube updated" icon="rotate" href="/deployment/updating">
+    Automate container updates so yt-dlp stays current with video site changes.
+  </Card>
+</CardGroup>

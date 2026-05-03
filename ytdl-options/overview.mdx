@@ -1,0 +1,122 @@
+---
+title: "yt-dlp options overview: MeTube's three-layer system"
+description: "Learn how MeTube applies yt-dlp options across three layers — global options, named presets, and per-download overrides — and how they combine at download time."
+---
+
+MeTube lets you customize how [yt-dlp](https://github.com/yt-dlp/yt-dlp) behaves at three levels of specificity. Global options form a baseline for every download, presets let users pick named option bundles from the UI, and per-download overrides apply a one-off JSON object to a single download. Each layer is optional, and they stack: more specific settings win over less specific ones when the same option appears in more than one layer.
+
+## The three layers
+
+<Steps>
+  <Step title="Global options">
+    Global options apply to every download by default. You set them via the `YTDL_OPTIONS` environment variable (an inline JSON object) or via `YTDL_OPTIONS_FILE` (a path to a JSON file). When both are set and they define the same key, the file's value takes precedence.
+
+    See [Global options](#global-options) below for configuration details.
+  </Step>
+  <Step title="Presets">
+    Presets are named bundles of yt-dlp options that users can select per download in the UI under **Advanced Options → Option Presets**. You define them via `YTDL_OPTIONS_PRESETS` or `YTDL_OPTIONS_PRESETS_FILE`. Multiple presets can be selected for a single download; they are applied in order.
+
+    See [Presets](/ytdl-options/presets) for full configuration details and examples.
+  </Step>
+  <Step title="Per-download overrides">
+    When `ALLOW_YTDL_OPTIONS_OVERRIDES=true` is set, a free-text **Custom yt-dlp Options** JSON field appears in the UI. Whatever you type there applies only to that single download and overrides everything else.
+
+    See [Per-download overrides](/ytdl-options/per-download-overrides) for details and security considerations.
+  </Step>
+</Steps>
+
+## Option format
+
+yt-dlp options in MeTube are expressed as JSON objects. The keys are yt-dlp API option names, which correspond to command-line flags with dashes replaced by underscores. For example:
+
+| Command-line flag | JSON key |
+|---|---|
+| `--write-subs` | `"writesubtitles": true` |
+| `--write-auto-subs` | `"writeautomaticsub": true` |
+| `--rate-limit 5M` | `"ratelimit": 5000000` |
+| `--update-time` | `"updatetime": true` |
+| `--write-thumbnail` | `"writethumbnail": true` |
+
+<Note>
+  Some command-line flags do not have a direct single-key equivalent. For example, `--embed-thumbnail` and `--recode-video` must be expressed via the `"postprocessors"` key. The full list of available API options is in [the yt-dlp source](https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/YoutubeDL.py#L224). The [cli_to_api.py conversion script](https://github.com/yt-dlp/yt-dlp/blob/master/devscripts/cli_to_api.py) can help translate command-line flags to their API equivalents.
+</Note>
+
+## Global options
+
+Global options form the baseline applied to every download. You can set them in two ways — inline or via a file — and you can use either or both simultaneously.
+
+<CodeGroup>
+
+```yaml Inline via YTDL_OPTIONS
+environment:
+  - 'YTDL_OPTIONS={"writesubtitles": true, "subtitleslangs": ["en", "de"], "updatetime": false, "writethumbnail": true}'
+```
+
+```yaml Via a JSON file (YTDL_OPTIONS_FILE)
+volumes:
+  - /path/to/ytdl-options.json:/config/ytdl-options.json
+environment:
+  - YTDL_OPTIONS_FILE=/config/ytdl-options.json
+```
+
+</CodeGroup>
+
+When using `YTDL_OPTIONS_FILE`, the file contents should be a single JSON object:
+
+```json
+{
+  "writesubtitles": true,
+  "subtitleslangs": ["en", "de"],
+  "updatetime": false,
+  "writethumbnail": true
+}
+```
+
+<Tip>
+  The file is monitored for changes and reloaded automatically — no container restart needed. If you use both `YTDL_OPTIONS` and `YTDL_OPTIONS_FILE` and they define the same key, the file's value takes precedence.
+</Tip>
+
+## How the layers combine
+
+When a download starts, MeTube builds the final set of yt-dlp options in this order:
+
+1. Start with **global options** from `YTDL_OPTIONS` / `YTDL_OPTIONS_FILE`.
+2. Apply each selected **preset** in order. If two presets set the same option, the later one wins.
+3. Apply any **per-download overrides** on top. These win over everything else.
+
+**Example:** Your global options set `"writesubtitles": false`. You select the `embed-subs` preset, which sets `"writesubtitles": true`. Subtitles are written because the preset overrides the global setting. If you additionally enter `{"writesubtitles": false}` in the per-download overrides field, that value wins and subtitles are not written.
+
+## Clearing an option with null
+
+Setting an option to `null` in a preset or per-download override clears that option entirely for the download. This follows yt-dlp's own convention of `None` meaning "unset".
+
+A common use case is clearing a global download archive for a specific download:
+
+```json
+{
+  "download_archive": null
+}
+```
+
+Entering this as a per-download override removes the archive check for that one download, even if a global archive path is configured.
+
+## What you cannot override
+
+MeTube forces certain internal options during the initial metadata fetch phase (`extract_flat`, `noplaylist`, and similar). Presets and overrides cannot change these values for that phase — they apply only to the actual download.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Presets" icon="list-check" href="/ytdl-options/presets">
+    Define named option bundles selectable from the UI per download.
+  </Card>
+  <Card title="Per-download overrides" icon="sliders" href="/ytdl-options/per-download-overrides">
+    Allow free-text yt-dlp options on a single download.
+  </Card>
+  <Card title="Cookbooks" icon="book-open" href="/ytdl-options/cookbooks">
+    Ready-to-use configuration examples for common scenarios.
+  </Card>
+  <Card title="Environment variables" icon="terminal" href="/configuration/environment-variables">
+    Full reference for all MeTube environment variables.
+  </Card>
+</CardGroup>

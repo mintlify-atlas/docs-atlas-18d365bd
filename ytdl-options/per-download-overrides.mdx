@@ -1,0 +1,84 @@
+---
+title: "Per-download yt-dlp overrides in MeTube"
+description: "Enable ALLOW_YTDL_OPTIONS_OVERRIDES to expose a free-text JSON field in the UI for per-download yt-dlp options that override all other settings."
+---
+
+Per-download overrides give users a free-text JSON field in the MeTube UI where they can type any yt-dlp options. Options entered there apply only to that single download and take the highest priority — they override both global options and any selected presets. This feature is disabled by default and must be explicitly enabled.
+
+<Warning>
+  Enabling per-download overrides allows anyone with access to the MeTube UI to supply arbitrary yt-dlp API options. Depending on the options used, this may enable arbitrary command execution inside the container. Enable this feature only in trusted environments where all users are allowed to run arbitrary commands.
+</Warning>
+
+## Enabling overrides
+
+Set `ALLOW_YTDL_OPTIONS_OVERRIDES=true` in your container environment:
+
+<CodeGroup>
+
+```bash docker run
+docker run -d -p 8081:8081 \
+  -v /path/to/downloads:/downloads \
+  -e ALLOW_YTDL_OPTIONS_OVERRIDES=true \
+  ghcr.io/alexta69/metube
+```
+
+```yaml docker-compose.yml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    environment:
+      - ALLOW_YTDL_OPTIONS_OVERRIDES=true
+    volumes:
+      - /path/to/downloads:/downloads
+    ports:
+      - "8081:8081"
+```
+
+</CodeGroup>
+
+## Using the field in the UI
+
+Once enabled, a **Custom yt-dlp Options** text field appears in the **Advanced Options** panel of the add-download dialog. Enter a valid JSON object with any yt-dlp API options you want to apply:
+
+```json
+{"writesubtitles": true, "subtitleslangs": ["en"]}
+```
+
+The field is evaluated when you start the download. If the JSON is invalid, the download will not start and an error is shown.
+
+## Priority and interaction with other layers
+
+Per-download overrides sit at the top of the option stack:
+
+1. Global options (`YTDL_OPTIONS` / `YTDL_OPTIONS_FILE`) are applied first.
+2. Selected presets are applied on top, in order.
+3. Per-download overrides are applied last and win over everything.
+
+This means you can use overrides to both add new options and cancel options set by global config or presets. To cancel a previously set option, set it to `null`:
+
+```json
+{"download_archive": null}
+```
+
+This clears the global download archive for that one download, even if `YTDL_OPTIONS` sets an archive path globally.
+
+## What overrides cannot change
+
+MeTube forces certain internal options during the initial metadata fetch phase. Overrides, like presets, cannot change these values for that phase. They apply only to the actual download step.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Overview" icon="layer-group" href="/ytdl-options/overview">
+    Understand how global options, presets, and overrides combine.
+  </Card>
+  <Card title="Presets" icon="list-check" href="/ytdl-options/presets">
+    Define named option bundles selectable from the UI per download.
+  </Card>
+  <Card title="Cookbooks" icon="book-open" href="/ytdl-options/cookbooks">
+    Ready-to-use configuration examples for common scenarios.
+  </Card>
+  <Card title="Environment variables" icon="terminal" href="/configuration/environment-variables">
+    Full reference for all MeTube environment variables.
+  </Card>
+</CardGroup>

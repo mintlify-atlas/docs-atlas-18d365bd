@@ -1,0 +1,32 @@
+---
+title: "MeTube: self-hosted web UI for yt-dlp downloads"
+description: "Learn what MeTube is, who it's for, and how it turns yt-dlp into a full-featured browser-based media downloader with subscriptions and real-time progress."
+---
+
+MeTube is a self-hosted web interface for [yt-dlp](https://github.com/yt-dlp/yt-dlp) that lets you download media from YouTube and [hundreds of other sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) without touching the command line. You run it as a single Docker container, point your browser to port 8081, and start downloading. It is built for anyone who wants full control over their media downloads — home lab users, self-hosters, and developers who need a programmable download queue.
+
+## What you can do with MeTube
+
+- **Download videos, audio, captions, and thumbnails** from one browser UI, with format and quality selection per download.
+- **Download entire playlists and channels**, with configurable output templates and item limits.
+- **Subscribe to channels and playlists** so MeTube checks for new uploads on a schedule and queues them automatically.
+- **Monitor progress in real time** via a live queue that streams download status back to the browser using Socket.IO.
+- **Send URLs from your browser** using Chrome or Firefox extensions, a bookmarklet, or an iOS shortcut — no copy-paste required.
+- **Automate everything** through a REST and Socket.IO API for headless or scripted use.
+
+## Where to go next
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get MeTube running with Docker in minutes using a single command.
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/configuration/environment-variables">
+    Control download behavior, storage paths, and server settings with environment variables.
+  </Card>
+  <Card title="yt-dlp options" icon="wrench" href="/ytdl-options/overview">
+    Apply global options, named presets, and per-download overrides to customize yt-dlp.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/overview">
+    Automate downloads and subscriptions with MeTube's REST and Socket.IO API.
+  </Card>
+</CardGroup>

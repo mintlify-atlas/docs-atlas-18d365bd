@@ -1,0 +1,195 @@
+---
+title: "Web server & URLs: network and access configuration"
+description: "Configure MeTube's host, port, HTTPS, reverse proxy base path, CORS origins, access logging, user identity, and UI theme using environment variables."
+---
+
+MeTube includes a built-in aiohttp web server. The variables in this section control how it binds to the network, how URLs are constructed for download links, how HTTPS is configured, and who is allowed to make cross-origin requests. Several of these settings are only relevant when you run MeTube behind a reverse proxy or expose it to a network other than localhost.
+
+## HOST and PORT
+
+`HOST` sets the network interface the server listens on. The default `0.0.0.0` binds to all interfaces, which is appropriate for Docker containers. `PORT` sets the TCP port; the default is `8081`.
+
+```yaml
+environment:
+  - HOST=0.0.0.0
+  - PORT=8081
+```
+
+Change `PORT` if `8081` is already in use on your host, or if you want MeTube to listen on a non-standard port inside the container and remap it via Docker's `-p` flag.
+
+## URL_PREFIX
+
+When you run MeTube behind a reverse proxy at a subpath (for example, `https://example.com/metube/`), set `URL_PREFIX` to match that path:
+
+```yaml
+environment:
+  - URL_PREFIX=/metube/
+```
+
+MeTube appends a trailing slash automatically if you omit it. All internal links, static assets, and API routes are then served relative to that prefix.
+
+<Note>
+  See [Reverse proxy](/deployment/reverse-proxy) for complete NGINX, Apache, and Caddy configuration snippets that work with `URL_PREFIX`.
+</Note>
+
+## PUBLIC_HOST_URL and PUBLIC_HOST_AUDIO_URL
+
+By default, MeTube generates download links for completed files that point back to its own URL. `PUBLIC_HOST_URL` overrides the base URL used for **video** download links; `PUBLIC_HOST_AUDIO_URL` does the same for **audio** download links.
+
+Use these variables when your download directory is served by a separate web server — for example, an NGINX `autoindex` vhost — and you want the completed-item links in MeTube's UI to point there instead of to MeTube itself:
+
+```yaml
+environment:
+  - PUBLIC_HOST_URL=https://files.example.com/videos/
+  - PUBLIC_HOST_AUDIO_URL=https://files.example.com/music/
+```
+
+MeTube appends a trailing slash automatically if you omit it. Leave these at their defaults if you access completed files through MeTube's own interface.
+
+## HTTPS
+
+MeTube can terminate TLS directly without a reverse proxy. Set `HTTPS=true` and provide paths to a certificate and key file:
+
+```yaml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    ports:
+      - "8081:8081"
+    volumes:
+      - /path/to/ssl/crt:/ssl/crt.pem
+      - /path/to/ssl/key:/ssl/key.pem
+    environment:
+      - HTTPS=true
+      - CERTFILE=/ssl/crt.pem
+      - KEYFILE=/ssl/key.pem
+```
+
+`CERTFILE` must point to the PEM-encoded certificate file and `KEYFILE` to the PEM-encoded private key file, both mounted into the container.
+
+<Note>
+  If you prefer to terminate TLS at a reverse proxy (Caddy, NGINX, Traefik, etc.) and keep MeTube on plain HTTP internally, you do not need to set any of these variables. See [HTTPS & TLS](/deployment/https) for that approach.
+</Note>
+
+## CORS_ALLOWED_ORIGINS
+
+By default, `CORS_ALLOWED_ORIGINS` is empty, which means MeTube denies all cross-origin requests from browsers. You need to configure this variable whenever something outside the MeTube origin (a browser extension, a bookmarklet, or another web app) needs to call the MeTube API.
+
+<Note>
+  Browser extensions make requests from their own extension origin (`chrome-extension://...` or `moz-extension://...`). You must set `CORS_ALLOWED_ORIGINS=*` for them to reach MeTube. See [Browser extensions](/integrations/browser-extensions) for setup instructions.
+</Note>
+
+For browser extensions, use `*`:
+
+```yaml
+environment:
+  - CORS_ALLOWED_ORIGINS=*
+```
+
+For bookmarklets running on specific sites, list only those origins:
+
+```yaml
+environment:
+  - CORS_ALLOWED_ORIGINS=https://www.youtube.com,https://www.vimeo.com
+```
+
+Multiple origins are separated by commas with no spaces. Setting `*` allows any origin, so prefer a specific list when you know which sites need access.
+
+## ROBOTS_TXT
+
+If you want to control how web crawlers index MeTube, mount a `robots.txt` file into the container and point `ROBOTS_TXT` at it:
+
+```yaml
+volumes:
+  - /path/to/robots.txt:/config/robots.txt
+environment:
+  - ROBOTS_TXT=/config/robots.txt
+```
+
+Leave this unset if you do not need crawler control (for example, on a private network instance).
+
+## PUID, PGID, and UMASK
+
+MeTube runs as user `1000` / group `1000` by default. Change these to match the owner of your download directories on the host so that files are created with the correct permissions:
+
+```yaml
+environment:
+  - PUID=1001
+  - PGID=1001
+  - UMASK=022
+```
+
+`UMASK` controls the permission mask applied to newly created files. The default `022` results in files that are readable by everyone (`644`) and directories that are traversable by everyone (`755`). Use `027` to restrict group-write and world access if your environment requires it.
+
+<Note>
+  The legacy variable names `UID` and `GID` are also accepted as aliases for `PUID` and `PGID` for backward compatibility.
+</Note>
+
+## DEFAULT_THEME
+
+`DEFAULT_THEME` sets the initial color scheme for the MeTube UI. Users can override it in their own browser, but this controls the default for new sessions.
+
+| Value | Behavior |
+|---|---|
+| `auto` | Follows the browser's system preference (default). |
+| `light` | Always use the light theme. |
+| `dark` | Always use the dark theme. |
+
+```yaml
+environment:
+  - DEFAULT_THEME=dark
+```
+
+## LOGLEVEL and ENABLE_ACCESSLOG
+
+`LOGLEVEL` controls how much MeTube writes to its container log. Accepted values in order of verbosity are `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`, and `NONE`. The default is `INFO`.
+
+```yaml
+environment:
+  - LOGLEVEL=DEBUG
+```
+
+`ENABLE_ACCESSLOG` enables HTTP access log entries for every request. This is off by default to reduce log noise. Enable it when you need to audit or debug HTTP traffic:
+
+```yaml
+environment:
+  - ENABLE_ACCESSLOG=true
+```
+
+## Complete example
+
+The following `docker-compose.yml` shows a typical setup behind a reverse proxy with CORS enabled for a browser extension:
+
+```yaml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    container_name: metube
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - /mnt/media:/downloads
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - URL_PREFIX=/metube/
+      - CORS_ALLOWED_ORIGINS=*
+      - DEFAULT_THEME=auto
+      - LOGLEVEL=INFO
+```
+
+<CardGroup cols={2}>
+  <Card title="HTTPS & TLS" icon="lock" href="/deployment/https">
+    Configure TLS termination directly in MeTube or via a reverse proxy.
+  </Card>
+  <Card title="Reverse proxy" icon="server" href="/deployment/reverse-proxy">
+    NGINX, Apache, and Caddy configuration examples for hosting MeTube at a subpath.
+  </Card>
+  <Card title="Browser extensions" icon="puzzle-piece" href="/integrations/browser-extensions">
+    Set up CORS and send URLs to MeTube directly from Chrome or Firefox.
+  </Card>
+  <Card title="Environment variables" icon="list" href="/configuration/environment-variables">
+    Full reference for all configuration variables across every category.
+  </Card>
+</CardGroup>

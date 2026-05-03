@@ -1,0 +1,84 @@
+---
+title: "Bookmarklet: send any page URL to MeTube in one click"
+description: "Add a JavaScript bookmarklet to your browser's bookmarks bar to send the current page URL to MeTube instantly, with no extension required."
+---
+
+A bookmarklet is a small piece of JavaScript saved as a browser bookmark. Clicking it sends the current page's URL to your MeTube instance. Contributed by [kushfest](https://github.com/kushfest) (Chrome) and [shoonya75](https://github.com/shoonya75) (Firefox), with a toast notification variant available as well.
+
+## Prerequisites
+
+**CORS configuration** — bookmarklets run in the context of the page you are viewing (for example, `https://www.youtube.com`). Requests to MeTube from that page are cross-origin, so you must add the sites where you intend to use the bookmarklet to the `CORS_ALLOWED_ORIGINS` environment variable:
+
+```yaml
+environment:
+  - CORS_ALLOWED_ORIGINS=https://www.youtube.com,https://www.vimeo.com
+```
+
+Add as many comma-separated origins as you need. If you want to use the bookmarklet on any site without listing them individually, set `CORS_ALLOWED_ORIGINS=*`.
+
+<Warning>
+  If the page you are browsing is served over HTTPS, MeTube must also be accessible over HTTPS — either by enabling `HTTPS=true` or by placing MeTube behind an HTTPS reverse proxy. A browser blocks requests from an HTTPS page to a plain HTTP endpoint. See [HTTPS & TLS](/deployment/https) for details.
+</Warning>
+
+## Create the bookmarklet
+
+GitHub does not allow raw JavaScript in links, so you need to create the bookmark manually:
+
+<Steps>
+  <Step title="Open your bookmarks bar">
+    Right-click on your browser's bookmarks bar and choose **Add page** or **Add bookmark** (the exact label varies by browser).
+  </Step>
+
+  <Step title="Set the name">
+    Give the bookmark a short label such as `Send to MeTube`.
+  </Step>
+
+  <Step title="Paste the JavaScript as the URL">
+    Copy one of the code snippets below and paste it into the **URL** field of the new bookmark. Replace `metube.domain.com` with your actual MeTube hostname or IP address.
+  </Step>
+
+  <Step title="Save the bookmark">
+    Save the bookmark. It now appears on your bookmarks bar and is ready to use on any supported site.
+  </Step>
+</Steps>
+
+## Bookmarklet code
+
+Replace `metube.domain.com` in each snippet with your MeTube host before saving.
+
+<CodeGroup>
+
+```javascript Chrome (alert)
+javascript:!function(){xhr=new XMLHttpRequest();xhr.open("POST","https://metube.domain.com/add");xhr.withCredentials=true;xhr.send(JSON.stringify({"url":document.location.href,"quality":"best"}));xhr.onload=function(){if(xhr.status==200){alert("Sent to metube!")}else{alert("Send to metube failed. Check the javascript console for clues.")}}}();
+```
+
+```javascript Firefox (alert)
+javascript:(function(){xhr=new XMLHttpRequest();xhr.open("POST","https://metube.domain.com/add");xhr.send(JSON.stringify({"url":document.location.href,"quality":"best"}));xhr.onload=function(){if(xhr.status==200){alert("Sent to metube!")}else{alert("Send to metube failed. Check the javascript console for clues.")}}})();
+```
+
+```javascript Chrome (toast)
+javascript:!function(){function notify(msg) {var sc = document.scrollingElement.scrollTop; var text = document.createElement('span');text.innerHTML=msg;var ts = text.style;ts.all = 'revert';ts.color = '#000';ts.fontFamily = 'Verdana, sans-serif';ts.fontSize = '15px';ts.backgroundColor = 'white';ts.padding = '15px';ts.border = '1px solid gainsboro';ts.boxShadow = '3px 3px 10px';ts.zIndex = '100';document.body.appendChild(text);ts.position = 'absolute'; ts.top = 50 + sc + 'px'; ts.left = (window.innerWidth / 2)-(text.offsetWidth / 2) + 'px'; setTimeout(function () { text.style.visibility = "hidden"; }, 1500);}xhr=new XMLHttpRequest();xhr.open("POST","https://metube.domain.com/add");xhr.send(JSON.stringify({"url":document.location.href,"quality":"best"}));xhr.onload=function() { if(xhr.status==200){notify("Sent to metube!")}else {notify("Send to metube failed. Check the javascript console for clues.")}}}();
+```
+
+</CodeGroup>
+
+The **alert** variants show a browser dialog when the URL is sent. The **toast** variant displays a small floating notification on the page instead.
+
+<Note>
+  For the Firefox toast variant, replace the `!function(){...}()` wrapper with `(function(){...})()` to convert the Chrome toast snippet.
+</Note>
+
+<CardGroup cols={2}>
+  <Card title="Web server & CORS" icon="globe" href="/configuration/web-server">
+    Configure CORS_ALLOWED_ORIGINS so bookmarklet requests reach MeTube.
+  </Card>
+  <Card title="HTTPS & TLS" icon="lock" href="/deployment/https">
+    Required reading if you browse HTTPS sites and want the bookmarklet to work.
+  </Card>
+  <Card title="Browser extensions" icon="puzzle-piece" href="/integrations/browser-extensions">
+    Prefer a right-click menu? Install the MeTube Chrome or Firefox extension instead.
+  </Card>
+  <Card title="API: add download" icon="code" href="/api/add-download">
+    Explore the POST /add endpoint the bookmarklet calls under the hood.
+  </Card>
+</CardGroup>

@@ -1,0 +1,75 @@
+---
+title: "MeTube REST API and Socket.IO overview"
+description: "MeTube exposes a REST API for queuing downloads and managing subscriptions, plus a Socket.IO connection for real-time progress events."
+---
+
+MeTube's backend exposes a lightweight HTTP API and a Socket.IO endpoint. You can use the REST endpoints to add downloads, manage subscriptions, and handle cookies programmatically — and connect via Socket.IO to receive real-time status updates as downloads progress.
+
+All endpoints are served from the same host and port as the web UI (default: `http://localhost:8081`). If you set `URL_PREFIX`, all paths are prefixed with that value.
+
+## Base URL
+
+```
+http://<your-metube-host>:<PORT>
+```
+
+Default port is `8081`. If you configured `URL_PREFIX=/metube/`, all paths below become `/metube/add`, `/metube/subscriptions`, etc.
+
+## Authentication
+
+MeTube has no built-in authentication. Protect access using a reverse proxy with HTTP basic auth or network-level restrictions. See [Reverse proxy](/deployment/reverse-proxy) for examples.
+
+## CORS
+
+Cross-origin requests (from browser extensions, bookmarklets, or other web apps) are blocked by default. Set `CORS_ALLOWED_ORIGINS` to allow specific origins:
+
+```bash
+# Allow all origins (required for browser extensions)
+CORS_ALLOWED_ORIGINS=*
+
+# Allow specific sites (for bookmarklets)
+CORS_ALLOWED_ORIGINS=https://www.youtube.com,https://www.vimeo.com
+```
+
+See [Web server configuration](/configuration/web-server) for details.
+
+## Endpoints summary
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/add` | Queue a new download |
+| `POST` | `/cancel-add` | Cancel a pending add operation |
+| `POST` | `/delete` | Cancel queued or clear completed downloads |
+| `POST` | `/start` | Start pending (paused) downloads |
+| `GET` | `/history` | Retrieve queue, pending, and completed history |
+| `GET` | `/presets` | List configured yt-dlp option presets |
+| `POST` | `/upload-cookies` | Upload a `cookies.txt` file |
+| `POST` | `/delete-cookies` | Remove uploaded cookies |
+| `GET` | `/cookie-status` | Check whether cookies are active |
+| `POST` | `/subscribe` | Add a channel/playlist subscription |
+| `GET` | `/subscriptions` | List all subscriptions |
+| `POST` | `/subscriptions/update` | Update a subscription |
+| `POST` | `/subscriptions/delete` | Delete subscriptions |
+| `POST` | `/subscriptions/check` | Trigger an immediate subscription check |
+| `GET` | `/version` | Return current MeTube and yt-dlp version strings |
+
+## Socket.IO
+
+Connect to the Socket.IO endpoint at `/socket.io` for real-time download events. On connection, the server immediately emits the current download queue state, all subscriptions, and the current configuration.
+
+See [Socket.IO events](/api/socketio-events) for the full event reference.
+
+<CardGroup cols={2}>
+  <Card title="Add download" icon="plus" href="/api/add-download">
+    POST /add — queue a video, audio, captions, or thumbnail download.
+  </Card>
+  <Card title="Manage downloads" icon="list" href="/api/manage-downloads">
+    Cancel, start, delete, and inspect the download queue.
+  </Card>
+  <Card title="Subscriptions" icon="bell" href="/api/subscriptions">
+    Add, update, delete, and trigger channel/playlist subscriptions.
+  </Card>
+  <Card title="Socket.IO events" icon="bolt" href="/api/socketio-events">
+    Real-time events for download progress and subscription updates.
+  </Card>
+</CardGroup>

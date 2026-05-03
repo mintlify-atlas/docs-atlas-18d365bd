@@ -1,0 +1,181 @@
+---
+title: "Socket.IO real-time events reference"
+description: "MeTube emits Socket.IO events for download progress, queue changes, subscription updates, and configuration. Connect at /socket.io to subscribe."
+---
+
+MeTube uses [Socket.IO](https://socket.io/) to push real-time updates to the browser UI. You can connect to the same Socket.IO endpoint from your own code to receive download progress, queue changes, subscription state, and configuration updates without polling the REST API.
+
+The Socket.IO server is available at the `/socket.io` path on the same host and port as the web UI.
+
+## Connecting
+
+```javascript
+import { io } from "socket.io-client";
+
+const socket = io("http://localhost:8081");
+
+socket.on("connect", () => {
+  console.log("Connected to MeTube");
+});
+```
+
+On successful connection, the server immediately emits several events to bring the new client up to date (see "Initial state" below).
+
+## Initial state events
+
+These events are emitted once when a client connects:
+
+| Event | Description |
+|-------|-------------|
+| `all` | Full current state of the download queue (all active, pending, and completed downloads). |
+| `subscriptions_all` | Array of all configured subscriptions. |
+| `configuration` | Frontend-safe configuration values (see below). |
+| `custom_dirs` | Available download directories (only emitted if `CUSTOM_DIRS=true`). |
+| `ytdl_options_changed` | Current yt-dlp options file status (only emitted if `YTDL_OPTIONS_FILE` is set). |
+
+## Download queue events
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `added` | Download object | A new download was added to the queue. |
+| `updated` | Download object | A download's status or progress changed. |
+| `completed` | Download object | A download finished successfully or failed. |
+| `canceled` | Download ID (string) | A queued download was canceled. |
+| `cleared` | Download ID (string) | A completed download entry was cleared from the done list. |
+
+### Download object fields
+
+Key fields present on download objects:
+
+<ResponseField name="id" type="string">
+  Unique download identifier.
+</ResponseField>
+
+<ResponseField name="url" type="string">
+  Source URL.
+</ResponseField>
+
+<ResponseField name="title" type="string">
+  Video title (populated after metadata fetch).
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Current status: `pending`, `queued`, `preparing`, `downloading`, `error`, `finished`.
+</ResponseField>
+
+<ResponseField name="percent" type="number">
+  Download progress as a percentage (0–100), or `null` if not yet started.
+</ResponseField>
+
+<ResponseField name="speed" type="number">
+  Current download speed in bytes/second, or `null`.
+</ResponseField>
+
+<ResponseField name="eta" type="number">
+  Estimated seconds remaining, or `null`.
+</ResponseField>
+
+<ResponseField name="size" type="number">
+  Total file size in bytes, or `null` if unknown.
+</ResponseField>
+
+<ResponseField name="filename" type="string">
+  Output filename (populated after download completes).
+</ResponseField>
+
+## Subscription events
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `subscriptions_all` | Array of subscription objects | Full subscription list (sent on connect and after bulk changes). |
+| `subscription_added` | Subscription object | A new subscription was created. |
+| `subscription_updated` | Subscription object | A subscription's fields changed. |
+| `subscription_removed` | Subscription ID (string) | A subscription was deleted. |
+
+## Configuration events
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| `configuration` | Config object | Frontend-safe config values sent on connect. |
+| `custom_dirs` | Object with `download_dir` and `audio_download_dir` arrays | Available download directories. |
+| `ytdl_options_changed` | `{success, msg, update_time}` | Emitted when `YTDL_OPTIONS_FILE` is reloaded. |
+
+### Configuration object fields
+
+<ResponseField name="CUSTOM_DIRS" type="boolean">
+  Whether custom download directories are enabled.
+</ResponseField>
+
+<ResponseField name="CREATE_CUSTOM_DIRS" type="boolean">
+  Whether new directories can be created from the UI.
+</ResponseField>
+
+<ResponseField name="OUTPUT_TEMPLATE_CHAPTER" type="string">
+  The chapter-split output filename template.
+</ResponseField>
+
+<ResponseField name="PUBLIC_HOST_URL" type="string">
+  Base URL used for completed video download links.
+</ResponseField>
+
+<ResponseField name="PUBLIC_HOST_AUDIO_URL" type="string">
+  Base URL used for completed audio download links.
+</ResponseField>
+
+<ResponseField name="DEFAULT_OPTION_PLAYLIST_ITEM_LIMIT" type="integer">
+  Default maximum playlist items.
+</ResponseField>
+
+<ResponseField name="SUBSCRIPTION_DEFAULT_CHECK_INTERVAL" type="integer">
+  Default subscription check interval in minutes.
+</ResponseField>
+
+<ResponseField name="ALLOW_YTDL_OPTIONS_OVERRIDES" type="boolean">
+  Whether per-download yt-dlp option overrides are enabled.
+</ResponseField>
+
+## Example: tracking download progress
+
+```javascript
+import { io } from "socket.io-client";
+
+const socket = io("http://localhost:8081");
+const downloads = {};
+
+socket.on("all", (state) => {
+  // state is an object with queue, done, and pending arrays
+  for (const dl of [...state.queue, ...state.pending, ...state.done]) {
+    downloads[dl.id] = dl;
+  }
+});
+
+socket.on("added", (dl) => {
+  downloads[dl.id] = dl;
+  console.log(`Queued: ${dl.title}`);
+});
+
+socket.on("updated", (dl) => {
+  downloads[dl.id] = dl;
+  if (dl.percent !== null) {
+    console.log(`${dl.title}: ${dl.percent.toFixed(1)}%`);
+  }
+});
+
+socket.on("completed", (dl) => {
+  downloads[dl.id] = dl;
+  console.log(`Done: ${dl.title} → ${dl.filename}`);
+});
+
+socket.on("canceled", (id) => {
+  delete downloads[id];
+});
+```
+
+<CardGroup cols={2}>
+  <Card title="Add download" icon="plus" href="/api/add-download">
+    POST /add — queue downloads to receive events for.
+  </Card>
+  <Card title="API overview" icon="code" href="/api/overview">
+    Full list of REST endpoints and CORS configuration.
+  </Card>
+</CardGroup>

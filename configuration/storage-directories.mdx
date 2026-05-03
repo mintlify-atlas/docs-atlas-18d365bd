@@ -1,0 +1,174 @@
+---
+title: "Storage & directories: configure MeTube download paths"
+description: "Configure MeTube's download, audio, temp, and state directories. Includes Docker volume examples, custom subdirectory options, and TEMP_DIR performance tips."
+---
+
+MeTube uses four distinct directories for different types of data. You can map each to a separate host path — useful for putting temporary files on fast storage, or keeping state files on a different volume from your media library. All paths are set via environment variables and mounted as Docker volumes.
+
+## Directory overview
+
+| Variable | Docker default | Purpose |
+|---|---|---|
+| `DOWNLOAD_DIR` | `/downloads` | Final destination for downloaded video files. |
+| `AUDIO_DOWNLOAD_DIR` | same as `DOWNLOAD_DIR` | Final destination for audio-only downloads. |
+| `TEMP_DIR` | `/downloads` | Intermediate files during an active download. |
+| `STATE_DIR` | `/downloads/.metube` | MeTube's own state and queue files. |
+
+## DOWNLOAD_DIR
+
+`DOWNLOAD_DIR` is the root folder where completed video downloads land. In the official Docker image it defaults to `/downloads`; when running outside Docker it defaults to `.` (the current working directory).
+
+```yaml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    volumes:
+      - /mnt/media/videos:/downloads
+    environment:
+      - DOWNLOAD_DIR=/downloads
+```
+
+## AUDIO_DOWNLOAD_DIR
+
+Set `AUDIO_DOWNLOAD_DIR` to save audio-only downloads to a different location from videos. When unset, audio files go to the same place as `DOWNLOAD_DIR`.
+
+```yaml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    volumes:
+      - /mnt/media/videos:/downloads
+      - /mnt/media/music:/audio
+    environment:
+      - DOWNLOAD_DIR=/downloads
+      - AUDIO_DOWNLOAD_DIR=/audio
+```
+
+## TEMP_DIR
+
+`TEMP_DIR` holds partial and intermediate files while a download is in progress. Once the download finishes, yt-dlp moves the completed file to `DOWNLOAD_DIR` (or `AUDIO_DOWNLOAD_DIR`).
+
+By default `TEMP_DIR` is the same as `DOWNLOAD_DIR`. You can point it to an SSD or a RAM-backed filesystem (`tmpfs`) for better performance, particularly for large files that require post-processing.
+
+```yaml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    volumes:
+      - /mnt/media/videos:/downloads
+      - /mnt/fast-ssd/metube-tmp:/tmp/metube
+    environment:
+      - DOWNLOAD_DIR=/downloads
+      - TEMP_DIR=/tmp/metube
+```
+
+<Warning>
+  Using a RAM filesystem (tmpfs) for `TEMP_DIR` means in-progress download data is held in memory only. If the container stops or the system reboots while a download is running, that download cannot be resumed and must be restarted from the beginning.
+</Warning>
+
+<Tip>
+  For typical setups where all directories live on the same disk, leaving `TEMP_DIR` at the default is fine. Only change it if post-processing time on large files is a bottleneck.
+</Tip>
+
+## STATE_DIR
+
+`STATE_DIR` is where MeTube writes its own persistent data. It is separate from `DOWNLOAD_DIR` so you can back it up independently or put it on a volume with better I/O guarantees.
+
+The state directory contains four JSON files:
+
+| File | Contents |
+|---|---|
+| `queue.json` | Downloads currently in the active queue. |
+| `pending.json` | Downloads waiting to start (backlog beyond the concurrency limit). |
+| `completed.json` | History of completed and failed downloads. |
+| `subscriptions.json` | All configured subscriptions and their last-seen video IDs. |
+
+```yaml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    volumes:
+      - /mnt/media/videos:/downloads
+      - /mnt/config/metube:/config
+    environment:
+      - DOWNLOAD_DIR=/downloads
+      - STATE_DIR=/config
+```
+
+<Note>
+  State files are written atomically. MeTube reads them on startup to restore the queue and subscriptions after a container restart.
+</Note>
+
+## Custom subdirectories
+
+By default, MeTube lets you choose a subdirectory within `DOWNLOAD_DIR` (or `AUDIO_DOWNLOAD_DIR`) for each individual download through a dropdown in the UI. Three variables control this behavior.
+
+### CUSTOM_DIRS
+
+When `CUSTOM_DIRS=true` (the default), a directory selector appears next to the **Add** button. Users can pick any existing subdirectory inside `DOWNLOAD_DIR` or `AUDIO_DOWNLOAD_DIR`. Set it to `false` to hide the selector and always save to the root download directory.
+
+### CREATE_CUSTOM_DIRS
+
+When `CREATE_CUSTOM_DIRS=true` (the default), the directory selector becomes a free-text input that accepts paths that do not yet exist. MeTube creates the directory hierarchy recursively before the download starts. Set it to `false` to restrict the dropdown to directories that already exist.
+
+### CUSTOM_DIRS_EXCLUDE_REGEX
+
+`CUSTOM_DIRS_EXCLUDE_REGEX` is a regular expression applied to directory names relative to the download root. Any directory whose path matches the pattern is hidden from the dropdown. The default pattern is `(^|/)[.@].*$`, which excludes directories beginning with `.` or `@` — a sensible default for hiding hidden folders and common tool-generated directories like `@eaDir` on Synology NAS devices.
+
+To disable the filter entirely, set the variable to an empty string:
+
+```yaml
+environment:
+  - CUSTOM_DIRS_EXCLUDE_REGEX=
+```
+
+To exclude directories named `tmp` or `cache` at any depth:
+
+```yaml
+environment:
+  - CUSTOM_DIRS_EXCLUDE_REGEX=(^|/)tmp$|(^|/)cache$
+```
+
+## DOWNLOAD_DIRS_INDEXABLE
+
+When `DOWNLOAD_DIRS_INDEXABLE=false` (the default), directory listings for `DOWNLOAD_DIR` and `AUDIO_DOWNLOAD_DIR` are disabled on MeTube's built-in web server. Set it to `true` if you want to browse the download tree directly from a browser using MeTube's URL.
+
+```yaml
+environment:
+  - DOWNLOAD_DIRS_INDEXABLE=true
+```
+
+## CHOWN_DIRS
+
+On container start, MeTube recursively sets ownership of `DOWNLOAD_DIR`, `STATE_DIR`, and `TEMP_DIR` to the user and group specified by `PUID` and `PGID`. Set `CHOWN_DIRS=false` to skip this step if the directories are pre-owned correctly or if the chown operation is too slow on large libraries.
+
+```yaml
+environment:
+  - CHOWN_DIRS=false
+```
+
+## Complete example
+
+The following `docker-compose.yml` separates all four directories onto distinct host paths:
+
+```yaml
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    container_name: metube
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    volumes:
+      - /mnt/media/videos:/downloads
+      - /mnt/media/music:/audio
+      - /mnt/fast-ssd/metube-tmp:/tmp/metube
+      - /mnt/config/metube:/config
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - DOWNLOAD_DIR=/downloads
+      - AUDIO_DOWNLOAD_DIR=/audio
+      - TEMP_DIR=/tmp/metube
+      - STATE_DIR=/config
+```

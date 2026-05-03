@@ -1,0 +1,192 @@
+---
+title: "yt-dlp options cookbooks: MeTube configuration examples"
+description: "Common yt-dlp option recipes for MeTube: subtitles, thumbnails, download archives, rate limiting, SponsorBlock, and more, with inline and file-based configuration."
+---
+
+This page collects common yt-dlp option recipes you can drop directly into MeTube's `YTDL_OPTIONS`, `YTDL_OPTIONS_FILE`, or a presets file. Each example is a valid JSON object. See [Overview](/ytdl-options/overview) for how these layers combine, and [Presets](/ytdl-options/presets) for how to package recipes as named presets.
+
+## How to apply these options
+
+You can configure yt-dlp options in two ways. Choose whichever fits your setup.
+
+<CodeGroup>
+
+```yaml Inline env var (YTDL_OPTIONS)
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    environment:
+      - 'YTDL_OPTIONS={"writesubtitles": true, "subtitleslangs": ["en"]}'
+```
+
+```yaml JSON file (YTDL_OPTIONS_FILE)
+services:
+  metube:
+    image: ghcr.io/alexta69/metube
+    environment:
+      - YTDL_OPTIONS_FILE=/config/ytdl-options.json
+    volumes:
+      - /path/to/ytdl-options.json:/config/ytdl-options.json
+```
+
+</CodeGroup>
+
+The file approach is easier to manage for longer option sets and is reloaded automatically when you edit it.
+
+## Write subtitles
+
+Download subtitles alongside the video. `subtitleslangs` accepts a list of BCP-47 language codes.
+
+```json
+{
+  "writesubtitles": true,
+  "subtitleslangs": ["en", "de"]
+}
+```
+
+To also download auto-generated subtitles when manual ones are not available:
+
+```json
+{
+  "writesubtitles": true,
+  "writeautomaticsub": true,
+  "subtitleslangs": ["en", "de"]
+}
+```
+
+## Write thumbnail
+
+Save the video thumbnail as a separate image file alongside the download:
+
+```json
+{
+  "writethumbnail": true
+}
+```
+
+<Note>
+  MeTube automatically enables `writethumbnail` for audio downloads and embeds it into the audio file. Setting it here affects video downloads only.
+</Note>
+
+## Preserve file modification time
+
+By default, yt-dlp sets the downloaded file's modification time to match the video's upload date. Set `updatetime` to `false` to use the current time instead (useful if your media server sorts by file modification date):
+
+```json
+{
+  "updatetime": false
+}
+```
+
+Set it to `true` (the default yt-dlp behavior) to explicitly request upload-date modification times:
+
+```json
+{
+  "updatetime": true
+}
+```
+
+## Download archive (avoid re-downloading)
+
+A download archive is a file that yt-dlp writes video IDs to after a successful download. On subsequent runs, yt-dlp skips any ID already in the file, preventing re-downloads. This is especially useful for playlist and channel downloads.
+
+```json
+{
+  "download_archive": "/downloads/.metube/archive.txt"
+}
+```
+
+The path must be accessible inside the container. Using `/downloads/.metube/` is convenient because MeTube already mounts and writes its own state files there.
+
+<Tip>
+  To skip the archive for a one-off download without removing it globally, use a [per-download override](/ytdl-options/per-download-overrides) of `{"download_archive": null}`.
+</Tip>
+
+## Rate limiting
+
+Cap the download speed to avoid saturating your connection. The value is in bytes per second.
+
+```json
+{
+  "ratelimit": 5000000
+}
+```
+
+This limits downloads to approximately 5 MB/s. You can also define this as a named preset so users can opt in per download — see the [Presets](/ytdl-options/presets) page for an example.
+
+## SponsorBlock
+
+Remove sponsor segments, self-promotion, and interaction reminders from videos using the SponsorBlock database. This requires yt-dlp's `SponsorBlock` and `ModifyChapters` postprocessors:
+
+```json
+{
+  "postprocessors": [
+    {
+      "key": "SponsorBlock",
+      "categories": ["sponsor", "selfpromo", "interaction"]
+    },
+    {
+      "key": "ModifyChapters",
+      "remove_sponsor_segments": ["sponsor", "selfpromo", "interaction"]
+    }
+  ]
+}
+```
+
+<Info>
+  SponsorBlock requires an internet connection to the SponsorBlock API at download time. The categories you can filter are documented in the [yt-dlp README](https://github.com/yt-dlp/yt-dlp/blob/master/README.md).
+</Info>
+
+## Embed subtitles
+
+Download subtitles and embed them directly into the video container (requires FFmpeg, which is included in the MeTube Docker image):
+
+```json
+{
+  "writesubtitles": true,
+  "writeautomaticsub": true,
+  "subtitleslangs": ["en", "de"],
+  "postprocessors": [{ "key": "FFmpegEmbedSubtitle" }]
+}
+```
+
+This works well as a preset — add it to your `YTDL_OPTIONS_PRESETS_FILE` under a name like `embed-subs` so users can enable it on demand without making it global.
+
+## Combining multiple options
+
+Options compose freely. The following example combines several of the recipes above into a single global configuration:
+
+```json
+{
+  "writesubtitles": true,
+  "writeautomaticsub": true,
+  "subtitleslangs": ["en"],
+  "writethumbnail": true,
+  "updatetime": false,
+  "download_archive": "/downloads/.metube/archive.txt"
+}
+```
+
+## Community cookbooks
+
+The MeTube project wiki contains community-contributed examples that go beyond what is covered here:
+
+- [YTDL_OPTIONS Cookbook](https://github.com/alexta69/metube/wiki/YTDL_OPTIONS-Cookbook) — additional yt-dlp option recipes from MeTube users.
+- [OUTPUT_TEMPLATE Cookbook](https://github.com/alexta69/metube/wiki/OUTPUT_TEMPLATE-Cookbook) — filename template patterns for organizing your downloads.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Overview" icon="layer-group" href="/ytdl-options/overview">
+    Understand how global options, presets, and overrides combine.
+  </Card>
+  <Card title="Presets" icon="list-check" href="/ytdl-options/presets">
+    Package these recipes as named presets selectable from the UI.
+  </Card>
+  <Card title="Per-download overrides" icon="sliders" href="/ytdl-options/per-download-overrides">
+    Apply options to a single download without changing global config.
+  </Card>
+  <Card title="File naming" icon="file-pen" href="/configuration/file-naming">
+    Customize output filename templates for your downloads.
+  </Card>
+</CardGroup>
